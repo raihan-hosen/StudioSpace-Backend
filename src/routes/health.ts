@@ -1,15 +1,18 @@
 import { Router } from "express";
 
 import { databaseState } from "../config/db";
+import { sendSuccess } from "../middleware/respond";
 
 export const healthRouter = Router();
 
 /**
  * Liveness/readiness probe for the API.
- * Always returns 200 as long as the process is up; `db` reports MongoDB state.
+ * Always returns 200 as long as the process is up; `db` reports MongoDB state
+ * (`"disconnected"` when the database is down — ARCHITECTURE.md §4).
+ * Wrapped in the standard success envelope like every other endpoint.
  */
 healthRouter.get("/health", (_req, res) => {
-  res.status(200).json({
+  sendSuccess(res, {
     status: "ok",
     service: "studiospace-api",
     timestamp: new Date().toISOString(),

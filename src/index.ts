@@ -1,8 +1,25 @@
 import { createApp } from "./app";
-import { connectDatabase } from "./config/db";
+import { connectDatabase, disconnectDatabase, redactCredentials } from "./config/db";
 import { env } from "./config/env";
 
+/** Log-safe description of any thrown value (credentials scrubbed). */
+function errorMessage(error: unknown): string {
+  return redactCredentials(error instanceof Error ? error.message : String(error));
+}
+
 const app = createApp();
+
+// Start the (non-blocking) DB connection before binding the port: a
+// production misconfiguration throws synchronously here, so we exit before
+// the API ever accepts a connection. The connection itself continues in the
+// background — /api/health answers even if MongoDB is down (ARCHITECTURE.md §4).
+let databaseStartup: Promise<void>;
+try {
+  databaseStartup = connectDatabase();
+} catch (error: unknown) {
+  console.error(errorMessage(error));
+  process.exit(1);
+}
 
 const server = app.listen(env.port, () => {
   console.log(
@@ -10,17 +27,30 @@ const server = app.listen(env.port, () => {
   );
 });
 
-// Database connection is intentionally non-blocking: the API answers /api/health
-// even when MongoDB is unavailable.
-connectDatabase().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.warn(`[db] continuing without database: ${message}`);
+databaseStartup.catch((error: unknown) => {
+  console.warn(`[db] continuing without database: ${errorMessage(error)}`);
 });
 
+/** Close the HTTP server first, then drain the DB pool, then exit. */
 function shutdown(signal: string): void {
   console.log(`[api] received ${signal}, shutting down`);
+
+  // Hard deadline: never hang forever on a stuck socket or pool.
+  const forceExit = setTimeout(() => {
+    console.warn("[api] shutdown timed out, forcing exit");
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+
   server.close(() => {
-    process.exit(0);
+    disconnectDatabase()
+      .catch((error: unknown) => {
+        console.warn(`[db] error during shutdown: ${errorMessage(error)}`);
+      })
+      .finally(() => {
+        clearTimeout(forceExit);
+        process.exit(0);
+      });
   });
 }
 
