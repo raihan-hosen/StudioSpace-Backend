@@ -13,6 +13,7 @@ import { createAuthRouter } from "./routes/auth";
 import { createBookingsRouter } from "./routes/bookings";
 import { createDashboardRouter } from "./routes/dashboard";
 import { healthRouter } from "./routes/health";
+import { createUploadsRouter } from "./routes/uploads";
 import { createStudiosRouter } from "./routes/studios";
 
 export interface CreateAppOptions {
@@ -61,6 +62,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // request id in the header and the envelope.
   app.use(requestId);
 
+  // Uploads carry a base64 image, so they get a larger parser than the rest of
+  // the API. The global 1 MB parser below skips already-parsed bodies.
+  app.use("/api/uploads", express.json({ limit: "8mb" }));
   app.use(express.json({ limit: "1mb" }));
 
   // Credentialed CORS: echo only exact configured origins, never "*".
@@ -108,6 +112,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use("/api", createStudiosRouter(authBundle));
   app.use("/api", createBookingsRouter(authBundle));
   app.use("/api", createDashboardRouter(authBundle));
+  app.use("/api", createUploadsRouter(authBundle));
 
   // Secure-by-default: any non-auth API mutation that reaches the app without
   // a verified session is rejected with 401 before routing/feature handlers.

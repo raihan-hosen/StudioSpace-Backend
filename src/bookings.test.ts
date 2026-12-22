@@ -31,7 +31,7 @@ function testDbUri(uri: string): string {
   const schemeEnd = head.indexOf("://") + 3;
   const pathStart = head.indexOf("/", schemeEnd);
   const base = pathStart === -1 ? head : head.slice(0, pathStart);
-  return `${base}/StudioSpace_test${query ? `?${query}` : ""}`;
+  return `${base}/StudioSpace_test_bookings${query ? `?${query}` : ""}`;
 }
 
 const guest = {

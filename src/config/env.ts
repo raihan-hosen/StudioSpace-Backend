@@ -98,6 +98,11 @@ export const env = {
   /** Optional parent-domain cookie (e.g. `.example.com`) for API + client subdomains. */
   cookieDomain: process.env.COOKIE_DOMAIN?.trim() ?? "",
   imageHostBaseUrl: process.env.IMAGE_HOST_BASE_URL?.trim() ?? "",
+  /**
+   * imgbb API key for studio image uploads. Server-side only: the browser
+   * posts to our /api/uploads/image, never to the provider.
+   */
+  imgbbApiKey: process.env.IMGBB_API_KEY?.trim() ?? "",
 } as const;
 
 export type Env = typeof env;

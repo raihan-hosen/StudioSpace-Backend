@@ -109,8 +109,20 @@ const locationSchema = z
 /* Studio create / update                                              */
 /* ------------------------------------------------------------------ */
 
-/** A stored image reference: an absolute URL or a path resolved by the client. */
-const imageRefField = z.string().trim().min(1, MSG.empty("image")).max(500, MSG.tooLong("image", 500));
+/**
+ * A stored image reference: an absolute http(s) URL or a root-relative path
+ * served by the app/CDN. Rejects `javascript:`, `data:` and other schemes so a
+ * listing can never inject executable content into `<img src>`.
+ */
+const imageRefField = z
+  .string()
+  .trim()
+  .min(1, MSG.empty("image"))
+  .max(500, MSG.tooLong("image", 500))
+  .refine(
+    (value) => /^https?:\/\/[^\s]+$/i.test(value) || value.startsWith("/"),
+    "image must be an http(s) URL or a path starting with /",
+  );
 
 const titleField = z
   .string()
@@ -262,6 +274,19 @@ export const updateBookingStatusSchema = z
     }),
   })
   .strict();
+
+/**
+ * Body of `POST /api/uploads/image`: a base64 data URL (validated again on the
+ * server) plus an optional display name. Binary files are never stored in Mongo.
+ */
+export const uploadImageSchema = z
+  .object({
+    image: z.string().min(1, "image is required").max(8_000_000, "image is too large"),
+    name: z.string().trim().max(100, MSG.tooLong("name", 100)).optional(),
+  })
+  .strict();
+
+export type UploadImageInput = z.output<typeof uploadImageSchema>;
 
 /** `GET /api/studios/:id/availability?date=YYYY-MM-DD` query. */
 export const studioAvailabilityQuerySchema = z.object({
