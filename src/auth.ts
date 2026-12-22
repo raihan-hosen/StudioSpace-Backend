@@ -139,9 +139,15 @@ export function createAuth(options: CreateAuthOptions = {}): AuthBundle {
   const cookieDomain = options.cookieDomain ?? env.cookieDomain;
   const useMongoAdapter = options.database === undefined;
   const useMongoObjectIds = options.useMongoObjectIds ?? useMongoAdapter;
+  const secret = options.secret ?? env.authSecret;
+  if (!secret) {
+    throw new Error(
+      "BETTER_AUTH_SECRET is required in production — set it in the deployment environment",
+    );
+  }
 
   const authOptions: BetterAuthOptions = {
-    secret: options.secret ?? env.authSecret,
+    secret,
     baseURL,
     basePath: "/api/auth",
     trustedOrigins,

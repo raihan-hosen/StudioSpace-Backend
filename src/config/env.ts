@@ -59,18 +59,31 @@ function readAuthSecret(): string {
     process.env.BETTER_AUTH_SECRET?.trim() || process.env.JWT_SECRET?.trim() || "";
   if (configured) return configured;
   if (isProduction) {
-    throw new Error(
-      "BETTER_AUTH_SECRET is required in production — refusing to start without a session secret",
+    // Fail lazily: a missing secret must not take down every route (health,
+    // public browse). Auth initialization reports it as a 503 instead.
+    console.error(
+      "[env] BETTER_AUTH_SECRET is required in production — authentication will be unavailable",
     );
+    return "";
   }
   // Development/test-only fallback (>= 32 chars so Better Auth accepts it).
   return "studiospace-development-only-secret-change-me-0000";
 }
 
 const cookieSameSite = readSameSite(process.env.COOKIE_SAME_SITE);
-const cookieSecure = readBoolean(process.env.COOKIE_SECURE) ?? isProduction;
+const configuredSecure = readBoolean(process.env.COOKIE_SECURE) ?? isProduction;
+// Vercel always serves HTTPS. SameSite=None is meaningless (and browsers drop
+// the cookie) without Secure, so enforce it there instead of failing to boot.
+const forceSecureOnVercel =
+  cookieSameSite === "none" && !configuredSecure && Boolean(process.env.VERCEL);
+const cookieSecure = forceSecureOnVercel ? true : configuredSecure;
 if (cookieSameSite === "none" && !cookieSecure) {
   throw new Error("COOKIE_SAME_SITE=none requires Secure cookies (COOKIE_SECURE=true)");
+}
+if (forceSecureOnVercel) {
+  console.warn(
+    "[env] COOKIE_SAME_SITE=none on Vercel: using Secure cookies (set COOKIE_SECURE=true to silence this).",
+  );
 }
 
 /** Typed, validated view of the environment. All values come from .env — no secrets in code. */
