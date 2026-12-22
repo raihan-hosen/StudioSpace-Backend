@@ -125,6 +125,53 @@ export type PublicReview = Pick<
   "id" | "guestName" | "rating" | "comment" | "createdAt"
 >;
 
+/** Booking counters for one side of a user's dashboard (guest or host). */
+export interface DashboardBookingCounts {
+  total: number;
+  pending: number;
+  confirmed: number;
+  /** Pending or confirmed with a booking date today or later. */
+  upcoming: number;
+  completed: number;
+  cancelled: number;
+}
+
+export type DashboardActivityKind =
+  | "booking-requested"
+  | "booking-received"
+  | "studio-listed";
+
+/** One recent dashboard event, already safe for the signed-in user. */
+export interface DashboardActivity {
+  id: string;
+  kind: DashboardActivityKind;
+  title: string;
+  description: string;
+  createdAt: string;
+  href: string;
+  /** Present for booking activity. */
+  status?: BookingStatus;
+}
+
+/** Payload of `GET /api/dashboard/summary`, scoped to the current user. */
+export interface DashboardSummary {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl?: string;
+    createdAt: string;
+  };
+  /** True when the user owns at least one studio or has received a booking. */
+  isHost: boolean;
+  studios: { total: number };
+  bookings: {
+    asGuest: DashboardBookingCounts;
+    asHost: DashboardBookingCounts;
+  };
+  recentActivity: DashboardActivity[];
+}
+
 /** A booking of a studio by a guest for one date/time window. */
 export interface Booking {
   /** Stable booking id. */

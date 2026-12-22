@@ -85,15 +85,17 @@ async function makeStudio(overrides: Partial<StudioDoc> = {}): Promise<StudioDoc
   return doc.toObject() as StudioDoc;
 }
 
+type IdLike = string | { toString(): string };
+
 async function seedBooking(
-  studioId: Types.ObjectId,
+  studioId: IdLike,
   bookingDate: string,
   startTime: string,
   endTime: string,
   status: "Pending" | "Confirmed" = "Confirmed",
 ): Promise<void> {
   await Booking.create({
-    studioId,
+    studioId: new Types.ObjectId(studioId.toString()),
     studioTitle: "Test Studio",
     guestId: new Types.ObjectId(),
     guestEmail: "existing@example.com",
@@ -111,7 +113,7 @@ async function seedBooking(
 }
 
 function request(
-  studioId: Types.ObjectId,
+  studioId: IdLike,
   startTime: string,
   endTime: string,
   bookingDate = DATE,
@@ -248,8 +250,8 @@ test("concurrent requests leave no lock behind", async (t) => {
   assert.equal(created.length, 4);
   assert.ok(created.every((booking) => booking.status === "Pending"));
 
-  const locks = await mongoose.connection.db
-    ?.collection("booking_locks")
+  const locks = await mongoose.connection
+    .db!.collection<{ _id: string }>("booking_locks")
     .countDocuments({ _id: { $regex: `^${studio._id.toString()}:` } });
   assert.equal(locks, 0);
 });

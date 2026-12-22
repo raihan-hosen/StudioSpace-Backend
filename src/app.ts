@@ -11,6 +11,7 @@ import { sendFailure } from "./middleware/respond";
 import { requestId } from "./middleware/requestId";
 import { createAuthRouter } from "./routes/auth";
 import { createBookingsRouter } from "./routes/bookings";
+import { createDashboardRouter } from "./routes/dashboard";
 import { healthRouter } from "./routes/health";
 import { createStudiosRouter } from "./routes/studios";
 
@@ -106,6 +107,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Protected domain mutations (each router attaches its own auth middleware).
   app.use("/api", createStudiosRouter(authBundle));
   app.use("/api", createBookingsRouter(authBundle));
+  app.use("/api", createDashboardRouter(authBundle));
 
   // Secure-by-default: any non-auth API mutation that reaches the app without
   // a verified session is rejected with 401 before routing/feature handlers.
