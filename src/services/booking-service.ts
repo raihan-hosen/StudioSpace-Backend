@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-
-import mongoose, { Types } from "mongoose";
+import { Types } from "mongoose";
 
 import {
   STUDIO_OPERATING_HOURS,
@@ -8,6 +6,7 @@ import {
   type CreateBookingInput,
 } from "../shared";
 import { Booking, Studio, type BookingDoc } from "../models";
+import { LockBusyError, withMongoLock } from "./mongo-lock";
 
 /**
  * Booking creation with server-side conflict prevention.
@@ -17,7 +16,7 @@ import { Booking, Studio, type BookingDoc } from "../models";
  * A plain "query for overlaps, then insert" has a race: two requests can both
  * see no conflict and both insert. MongoDB standalone (local dev) has no
  * multi-document transactions, so this service serializes the check+insert per
- * `studioId + bookingDate` with a short-lived lock document in `booking_locks`:
+ * `studioId + bookingDate` with a short-lived lock document in `mongo_locks` (see `mongo-lock.ts`):
  *
  * 1. Atomically claim the lock (`findOneAndUpdate` with an expired-at filter and
  *    upsert). A concurrent claimant hits the unique `_id` and retries.
@@ -63,68 +62,6 @@ export interface CreateBookingRequest {
   input: CreateBookingInput;
 }
 
-interface BookingLockDoc {
-  _id: string;
-  holder: string;
-  expiresAt: Date;
-}
-
-const LOCK_TTL_MS = 15_000;
-const LOCK_WAIT_MS = 3_000;
-let lockIndexReady = false;
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function lockCollection() {
-  const db = mongoose.connection.db;
-  if (!db) throw new BookingError("BUSY", "Booking is temporarily unavailable.");
-  const collection = db.collection<BookingLockDoc>("booking_locks");
-  if (!lockIndexReady) {
-    // TTL cleanup only; acquisition also treats expired locks as free.
-    await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-    lockIndexReady = true;
-  }
-  return collection;
-}
-
-/** Acquire the per-studio/date lock; resolves to an idempotent release function. */
-async function acquireBookingLock(key: string, holder: string): Promise<() => Promise<void>> {
-  const collection = await lockCollection();
-  const deadline = Date.now() + LOCK_WAIT_MS;
-
-  for (;;) {
-    const now = new Date();
-    try {
-      const claimed = await collection.findOneAndUpdate(
-        { _id: key, expiresAt: { $lt: now } },
-        { $set: { holder, expiresAt: new Date(now.getTime() + LOCK_TTL_MS) } },
-        { upsert: true, returnDocument: "after" },
-      );
-      if (claimed) {
-        let released = false;
-        return async () => {
-          if (released) return;
-          released = true;
-          await collection.deleteOne({ _id: key, holder });
-        };
-      }
-    } catch (error: unknown) {
-      // An unexpired lock exists: upsert collided on the unique _id. Retry.
-      if ((error as { code?: number }).code !== 11000) throw error;
-    }
-
-    if (Date.now() >= deadline) {
-      throw new BookingError(
-        "BUSY",
-        "Another booking request is in progress for this studio and date. Please try again.",
-      );
-    }
-    await delay(20 + Math.floor(Math.random() * 40));
-  }
-}
-
 /**
  * Run `work` while holding the per-studio/date booking lock. Every state
  * transition that can create a confirmed overlap (create, confirm) MUST use it.
@@ -134,14 +71,16 @@ export async function withBookingLock<T>(
   bookingDate: string,
   work: () => Promise<T>,
 ): Promise<T> {
-  const release = await acquireBookingLock(
-    `${studioId}:${bookingDate}`,
-    `${process.pid}:${randomUUID()}`,
-  );
   try {
-    return await work();
-  } finally {
-    await release();
+    return await withMongoLock(`${studioId}:${bookingDate}`, work);
+  } catch (error: unknown) {
+    if (error instanceof LockBusyError) {
+      throw new BookingError(
+        "BUSY",
+        "Another booking request is in progress for this studio and date. Please try again.",
+      );
+    }
+    throw error;
   }
 }
 

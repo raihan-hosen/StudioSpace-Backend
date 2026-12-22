@@ -251,7 +251,7 @@ test("concurrent requests leave no lock behind", async (t) => {
   assert.ok(created.every((booking) => booking.status === "Pending"));
 
   const locks = await mongoose.connection
-    .db!.collection<{ _id: string }>("booking_locks")
+    .db!.collection<{ _id: string }>("mongo_locks")
     .countDocuments({ _id: { $regex: `^${studio._id.toString()}:` } });
   assert.equal(locks, 0);
 });

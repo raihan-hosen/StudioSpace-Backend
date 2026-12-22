@@ -9,7 +9,7 @@ import { createApp } from "./app";
 import type { AuthBundle } from "./auth";
 import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db";
 import { env } from "./config/env";
-import { Booking, Studio, type BookingDoc } from "./models";
+import { Booking, Review, Studio, Wishlist, type BookingDoc } from "./models";
 import type { User as UserWire } from "./shared";
 
 /**
@@ -59,6 +59,7 @@ before(async () => {
     ready = databaseState() === "connected";
     if (!ready) return;
     await mongoose.connection.dropDatabase();
+    await Promise.all([Review.createIndexes(), Wishlist.createIndexes()]);
 
     const bundle = {
       auth: {
@@ -93,6 +94,8 @@ beforeEach(async () => {
   if (ready) {
     await Studio.deleteMany({});
     await Booking.deleteMany({});
+    await Review.deleteMany({});
+    await Wishlist.deleteMany({});
   }
 });
 
@@ -244,6 +247,110 @@ test("owner management GET/PATCH enforce ownership and 404s", async (t) => {
     (await request("PATCH", "/api/studios/000000000000000000000000", { title: "Nope" })).status,
     404,
   );
+});
+
+test("reviews require a completed booking, are unique, and keep aggregates exact", async (t) => {
+  if (!ready) return t.skip("MongoDB unavailable");
+  const id = await createStudioAs(user);
+
+  signInAs(user);
+  const blocked = await post(`/api/studios/${id}/reviews`, { rating: 5 });
+  assert.equal(blocked.status, 403);
+
+  await Booking.create({
+    studioId: new Types.ObjectId(id),
+    studioTitle: validStudio.title,
+    guestId: new Types.ObjectId(user.id),
+    guestEmail: user.email,
+    guestName: user.name,
+    hostId: new Types.ObjectId(otherUser.id),
+    bookingDate: "2030-01-15",
+    startTime: "10:00",
+    endTime: "12:00",
+    totalHours: 2,
+    hourlyRate: 75,
+    securityDeposit: 150,
+    totalAmount: 300,
+    status: "Completed",
+  } as unknown as BookingDoc);
+
+  const eligibility = await request("GET", `/api/studios/${id}/review-eligibility`);
+  assert.equal(((await eligibility.json()) as { data?: { eligible: boolean } }).data?.eligible, true);
+
+  const first = await post(`/api/studios/${id}/reviews`, { rating: 5, comment: "Lovely light." });
+  assert.equal(first.status, 201);
+  assert.equal((await post(`/api/studios/${id}/reviews`, { rating: 4 })).status, 409);
+
+  let stored = await Studio.findById(id).lean();
+  assert.equal(stored?.rating, 5);
+  assert.equal(stored?.totalReviews, 1);
+
+  // A second eligible reviewer moves the average.
+  signInAs(otherUser);
+  await Booking.create({
+    studioId: new Types.ObjectId(id),
+    studioTitle: validStudio.title,
+    guestId: new Types.ObjectId(otherUser.id),
+    guestEmail: otherUser.email,
+    guestName: otherUser.name,
+    hostId: new Types.ObjectId(user.id),
+    bookingDate: "2030-01-16",
+    startTime: "10:00",
+    endTime: "12:00",
+    totalHours: 2,
+    hourlyRate: 75,
+    securityDeposit: 150,
+    totalAmount: 300,
+    status: "Completed",
+  } as unknown as BookingDoc);
+  const second = await post(`/api/studios/${id}/reviews`, { rating: 3 });
+  const secondBody = (await second.json()) as { data?: { review?: { id: string } } };
+  assert.equal(second.status, 201);
+
+  stored = await Studio.findById(id).lean();
+  assert.equal(stored?.rating, 4);
+  assert.equal(stored?.totalReviews, 2);
+
+  // Deleting a review rebuilds the aggregate too.
+  const removed = await request(
+    "DELETE",
+    `/api/studios/${id}/reviews/${secondBody.data?.review?.id}`,
+  );
+  assert.equal(removed.status, 200);
+  stored = await Studio.findById(id).lean();
+  assert.equal(stored?.rating, 5);
+  assert.equal(stored?.totalReviews, 1);
+});
+
+test("wishlist is private, idempotent and ownership-scoped", async (t) => {
+  if (!ready) return t.skip("MongoDB unavailable");
+  const id = await createStudioAs(user);
+
+  signInAs(user);
+  const first = await post("/api/wishlist", { studioId: id });
+  const firstBody = (await first.json()) as { data?: { id: string; studio?: { title: string } } };
+  assert.equal(first.status, 201);
+  assert.equal(firstBody.data?.studio?.title, validStudio.title);
+
+  const duplicate = await post("/api/wishlist", { studioId: id });
+  const duplicateBody = (await duplicate.json()) as { data?: { id: string } };
+  assert.equal(duplicateBody.data?.id, firstBody.data?.id);
+  assert.equal(await Wishlist.countDocuments({}), 1);
+
+  const mine = (await (await request("GET", "/api/wishlist")).json()) as { data?: unknown[] };
+  assert.equal(mine.data?.length, 1);
+
+  signInAs(otherUser);
+  const theirs = (await (await request("GET", "/api/wishlist")).json()) as { data?: unknown[] };
+  assert.equal(theirs.data?.length, 0);
+  const foreignDelete = await request("DELETE", `/api/wishlist/${id}`);
+  assert.equal(((await foreignDelete.json()) as { data?: { removed: boolean } }).data?.removed, false);
+  assert.equal(await Wishlist.countDocuments({}), 1);
+
+  signInAs(user);
+  const ownDelete = await request("DELETE", `/api/wishlist/${id}`);
+  assert.equal(((await ownDelete.json()) as { data?: { removed: boolean } }).data?.removed, true);
+  assert.equal(await Wishlist.countDocuments({}), 0);
 });
 
 test("delete policy: booked listings are deactivated, unbooked ones are removed", async (t) => {

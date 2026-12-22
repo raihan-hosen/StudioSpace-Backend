@@ -304,31 +304,45 @@ export type UpdateBookingStatusInput = z.output<typeof updateBookingStatusSchema
 /* Review / wishlist                                                   */
 /* ------------------------------------------------------------------ */
 
+const reviewFields = {
+  rating: z
+    .number(MSG.notNumber("rating"))
+    .int(MSG.notInt("rating"))
+    .min(1, "rating must be 1 or greater")
+    .max(5, "rating must be 5 or less"),
+  comment: z
+    .string()
+    .trim()
+    .max(2_000, MSG.tooLong("comment", 2000))
+    .optional(),
+};
+
+function refineReviewComment(
+  value: { comment?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.comment !== undefined && value.comment.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["comment"],
+      message: "comment must not be empty — omit it instead",
+    });
+  }
+}
+
+/** Rating/comment only (the studio comes from the URL path). */
+export const reviewInputSchema = z
+  .object(reviewFields)
+  .strict()
+  .superRefine(refineReviewComment);
+
+export type ReviewInput = z.output<typeof reviewInputSchema>;
+
 /** Input for `POST /api/reviews`. `guestId`/`studioId` linkage is proven server-side. */
 export const createReviewSchema = z
-  .object({
-    studioId: idSchema,
-    rating: z
-      .number(MSG.notNumber("rating"))
-      .int(MSG.notInt("rating"))
-      .min(1, "rating must be 1 or greater")
-      .max(5, "rating must be 5 or less"),
-    comment: z
-      .string()
-      .trim()
-      .max(2_000, MSG.tooLong("comment", 2000))
-      .optional(),
-  })
+  .object({ studioId: idSchema, ...reviewFields })
   .strict()
-  .superRefine((value, ctx) => {
-    if (value.comment !== undefined && value.comment.length === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["comment"],
-        message: "comment must not be empty — omit it instead",
-      });
-    }
-  });
+  .superRefine(refineReviewComment);
 
 /** Input for `POST /api/wishlist`. */
 export const addToWishlistSchema = z

@@ -38,6 +38,8 @@ const reviewSchema = new Schema<ReviewDoc>(
 );
 
 reviewSchema.index({ studioId: 1, createdAt: -1 });
+// One review per user per studio (duplicate prevention is a DB invariant).
+reviewSchema.index({ studioId: 1, guestId: 1 }, { unique: true });
 
 export const Review = model<ReviewDoc>("Review", reviewSchema, "reviews");
 

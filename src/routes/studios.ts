@@ -3,6 +3,7 @@ import {
   idParamSchema,
   listStudiosQuerySchema,
   paginationQuerySchema,
+  reviewInputSchema,
   STUDIO_CATEGORIES,
   STUDIO_CATEGORY_META,
   STUDIO_OPERATING_HOURS,
@@ -11,6 +12,7 @@ import {
   type CreateStudioInput,
   type ListStudiosQuery,
   type PaginationQuery,
+  type ReviewInput,
   type StudioAvailabilityQuery,
   type StudioSortOption,
   type UpdateStudioInput,
@@ -34,6 +36,7 @@ import {
   type StudioDoc,
 } from "../models";
 import { confirmedWindows } from "../services/booking-service";
+import { recalculateStudioRating, reviewEligibility } from "../services/review-service";
 
 /** Stable sort orders for `GET /api/studios` (ties broken by `_id`). */
 const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {
@@ -303,6 +306,180 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
           docs.map((doc) => toPublicReviewWire(doc as unknown as ReviewDoc)),
           { pagination: { query: { page, limit }, total } },
         );
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  /** Auth-only feedback for the review form (never trusted for enforcement). */
+  router.get("/studios/:id/review-eligibility", requireAuth, async (req, res, next) => {
+    const id = publicStudioId(req, res);
+    if (!id) return;
+    const user = req.auth?.user;
+    if (!user) {
+      sendFailure(res, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+    try {
+      const studio = await Studio.findById(id).select("_id isActive").lean();
+      if (!studio || studio.isActive === false) {
+        sendFailure(res, "NOT_FOUND", "Studio not found");
+        return;
+      }
+      sendSuccess(res, await reviewEligibility(id, user.id));
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
+
+  /**
+   * Create a review. Requires a Completed booking for this studio and allows
+   * one review per user per studio (also enforced by a unique index).
+   */
+  router.post(
+    "/studios/:id/reviews",
+    requireAuth,
+    validateBody(reviewInputSchema),
+    async (req, res, next) => {
+      const id = publicStudioId(req, res);
+      if (!id) return;
+      const user = req.auth?.user;
+      if (!user) {
+        sendFailure(res, "UNAUTHORIZED", "Authentication required");
+        return;
+      }
+      try {
+        const studio = await Studio.findById(id).select("_id isActive").lean();
+        if (!studio || studio.isActive === false) {
+          sendFailure(res, "NOT_FOUND", "Studio not found");
+          return;
+        }
+        const eligibility = await reviewEligibility(id, user.id);
+        if (!eligibility.eligible) {
+          sendFailure(
+            res,
+            eligibility.reason === "already-reviewed" ? "CONFLICT" : "FORBIDDEN",
+            eligibility.message,
+          );
+          return;
+        }
+
+        const input = req.body as ReviewInput;
+        let review: ReviewDoc;
+        try {
+          const created = await Review.create({
+            studioId: id,
+            guestId: user.id,
+            guestName: user.name,
+            rating: input.rating,
+            ...(input.comment ? { comment: input.comment } : {}),
+          } as unknown as ReviewDoc);
+          review = created.toObject() as ReviewDoc;
+        } catch (error: unknown) {
+          if ((error as { code?: number }).code === 11000) {
+            sendFailure(res, "CONFLICT", "You already reviewed this studio");
+            return;
+          }
+          throw error;
+        }
+
+        const aggregate = await recalculateStudioRating(id);
+        sendSuccess(
+          res,
+          { review: toPublicReviewWire(review), studio: aggregate },
+          { status: 201 },
+        );
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  /** Edit your own review; aggregates are rebuilt afterwards. */
+  router.patch(
+    "/studios/:id/reviews/:reviewId",
+    requireAuth,
+    validateBody(reviewInputSchema),
+    async (req, res, next) => {
+      const id = publicStudioId(req, res);
+      if (!id) return;
+      const reviewId = req.params.reviewId;
+      if (typeof reviewId !== "string" || !Types.ObjectId.isValid(reviewId)) {
+        sendFailure(res, "NOT_FOUND", "Review not found");
+        return;
+      }
+      const user = req.auth?.user;
+      if (!user) {
+        sendFailure(res, "UNAUTHORIZED", "Authentication required");
+        return;
+      }
+      try {
+        const review = await Review.findById(reviewId).lean();
+        if (!review || review.studioId.toString() !== id) {
+          sendFailure(res, "NOT_FOUND", "Review not found");
+          return;
+        }
+        if (review.guestId.toString() !== user.id) {
+          sendFailure(res, "FORBIDDEN", "You can only edit your own review");
+          return;
+        }
+        const input = req.body as ReviewInput;
+        const updated = await Review.findByIdAndUpdate(
+          reviewId,
+          {
+            $set: {
+              rating: input.rating,
+              comment: input.comment ?? null,
+            },
+          },
+          { returnDocument: "after", runValidators: true },
+        );
+        if (!updated) {
+          sendFailure(res, "NOT_FOUND", "Review not found");
+          return;
+        }
+        const aggregate = await recalculateStudioRating(id);
+        sendSuccess(res, {
+          review: toPublicReviewWire(updated.toObject() as ReviewDoc),
+          studio: aggregate,
+        });
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  /** Delete your own review; aggregates are rebuilt afterwards. */
+  router.delete(
+    "/studios/:id/reviews/:reviewId",
+    requireAuth,
+    async (req, res, next) => {
+      const id = publicStudioId(req, res);
+      if (!id) return;
+      const reviewId = req.params.reviewId;
+      if (typeof reviewId !== "string" || !Types.ObjectId.isValid(reviewId)) {
+        sendFailure(res, "NOT_FOUND", "Review not found");
+        return;
+      }
+      const user = req.auth?.user;
+      if (!user) {
+        sendFailure(res, "UNAUTHORIZED", "Authentication required");
+        return;
+      }
+      try {
+        const review = await Review.findById(reviewId).lean();
+        if (!review || review.studioId.toString() !== id) {
+          sendFailure(res, "NOT_FOUND", "Review not found");
+          return;
+        }
+        if (review.guestId.toString() !== user.id) {
+          sendFailure(res, "FORBIDDEN", "You can only delete your own review");
+          return;
+        }
+        await Review.findByIdAndDelete(reviewId);
+        const aggregate = await recalculateStudioRating(id);
+        sendSuccess(res, { deleted: true, studio: aggregate });
       } catch (error: unknown) {
         next(error);
       }

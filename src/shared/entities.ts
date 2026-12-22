@@ -177,6 +177,31 @@ export interface DashboardSummary {
   recentActivity: DashboardActivity[];
 }
 
+/** Whether the signed-in user can review a studio, and why not if not. */
+export interface ReviewEligibility {
+  eligible: boolean;
+  /** Machine-readable reason: `ok`, `already-reviewed`, `no-completed-booking`. */
+  reason: "ok" | "already-reviewed" | "no-completed-booking";
+  /** Human explanation safe to show in the UI. */
+  message: string;
+  hasReview: boolean;
+}
+
+/** Result of creating a review: the public review plus refreshed aggregates. */
+export interface CreateReviewResult {
+  review: PublicReview;
+  studio: { rating: number; totalReviews: number };
+}
+
+/** A saved studio entry returned by the wishlist API. */
+export interface SavedStudio {
+  id: string;
+  studioId: string;
+  createdAt: string;
+  /** Null when the listing was removed or deactivated after being saved. */
+  studio: PublicStudio | null;
+}
+
 /** A booking of a studio by a guest for one date/time window. */
 export interface Booking {
   /** Stable booking id. */
