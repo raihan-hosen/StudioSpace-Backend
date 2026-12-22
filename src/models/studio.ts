@@ -1,5 +1,6 @@
 import {
   STUDIO_CATEGORIES,
+  type PublicStudio,
   type Studio as StudioWire,
   type StudioCategory,
 } from "../shared";
@@ -96,6 +97,8 @@ const studioSchema = new Schema<StudioDoc>(
 
 studioSchema.index({ ownerId: 1 });
 studioSchema.index({ category: 1 });
+// Featured listings: newest first, `_id` breaks ties so the order is stable.
+studioSchema.index({ createdAt: -1, _id: -1 });
 studioSchema.index({ "location.city": 1 });
 studioSchema.index(
   { title: "text", overview: "text" },
@@ -135,4 +138,18 @@ export function toStudioWire(doc: StudioDoc): StudioWire {
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
+}
+
+/**
+ * Public listing shape for unauthenticated browse endpoints: everything the
+ * marketplace UI needs, with owner identity/contact fields stripped.
+ */
+export function toPublicStudioWire(doc: StudioDoc): PublicStudio {
+  const {
+    ownerId: _ownerId,
+    ownerEmail: _ownerEmail,
+    ownerName: _ownerName,
+    ...publicFields
+  } = toStudioWire(doc);
+  return publicFields;
 }

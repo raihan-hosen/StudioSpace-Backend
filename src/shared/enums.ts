@@ -29,13 +29,65 @@ export type StudioCategory = (typeof STUDIO_CATEGORIES)[number];
  * by the `Record` type — omitting or misspelling a key is a compile error.
  */
 export const STUDIO_CATEGORY_LABELS: Record<StudioCategory, string> = {
-  photography: "Photo",
-  film: "Film",
-  audio: "Audio",
-  "post-production": "Post",
-  rehearsal: "Rehearsal",
-  event: "Event",
+  photography: "Photo Studio",
+  film: "Film Stage",
+  audio: "Podcast Lounge",
+  "post-production": "Post Suite",
+  rehearsal: "Music Suite",
+  event: "Workshop",
 };
+
+/** Display metadata for a category, keyed by its canonical wire value. */
+export interface StudioCategoryMeta {
+  value: StudioCategory;
+  label: string;
+  description: string;
+}
+
+export const STUDIO_CATEGORY_META: Record<StudioCategory, StudioCategoryMeta> = {
+  photography: {
+    value: "photography",
+    label: STUDIO_CATEGORY_LABELS.photography,
+    description: "Daylight lofts, cyc walls and editorial sets.",
+  },
+  film: {
+    value: "film",
+    label: STUDIO_CATEGORY_LABELS.film,
+    description: "Blackout stages, lighting grids and screening rooms.",
+  },
+  audio: {
+    value: "audio",
+    label: STUDIO_CATEGORY_LABELS.audio,
+    description: "Quiet rooms built for interviews and voice work.",
+  },
+  "post-production": {
+    value: "post-production",
+    label: STUDIO_CATEGORY_LABELS["post-production"],
+    description: "Edit bays, colour suites and finishing rooms.",
+  },
+  rehearsal: {
+    value: "rehearsal",
+    label: STUDIO_CATEGORY_LABELS.rehearsal,
+    description: "Live rooms, backline and acoustically warm spaces.",
+  },
+  event: {
+    value: "event",
+    label: STUDIO_CATEGORY_LABELS.event,
+    description: "Flexible spaces for set builds, talks and workshops.",
+  },
+};
+
+/**
+ * The five categories shown as tiles on the homepage (and in this order).
+ * `post-production` stays available in the Explore filter but is not a tile.
+ */
+export const STUDIO_CATEGORY_CARDS = [
+  STUDIO_CATEGORY_META.photography,
+  STUDIO_CATEGORY_META.film,
+  STUDIO_CATEGORY_META.audio,
+  STUDIO_CATEGORY_META.rehearsal,
+  STUDIO_CATEGORY_META.event,
+] as const;
 
 /** Booking lifecycle states (canonical wire values — casing is significant). */
 export const BOOKING_STATUSES = [

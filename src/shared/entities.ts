@@ -86,6 +86,12 @@ export interface Studio {
   updatedAt: string;
 }
 
+/**
+ * Public studio listing returned by unauthenticated browse endpoints.
+ * Owner identity and contact fields are deliberately excluded.
+ */
+export type PublicStudio = Omit<Studio, "ownerId" | "ownerEmail" | "ownerName">;
+
 /** A booking of a studio by a guest for one date/time window. */
 export interface Booking {
   /** Stable booking id. */

@@ -13,7 +13,13 @@
  */
 
 export { User, toUserWire, type UserDoc } from "./user";
-export { Studio, toStudioWire, type StudioDoc, type StudioLocationDoc } from "./studio";
+export {
+  Studio,
+  toPublicStudioWire,
+  toStudioWire,
+  type StudioDoc,
+  type StudioLocationDoc,
+} from "./studio";
 export { Booking, toBookingWire, type BookingDoc } from "./booking";
 export { Review, toReviewWire, type ReviewDoc } from "./review";
 export { Wishlist, toWishlistWire, type WishlistDoc } from "./wishlist";

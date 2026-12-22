@@ -1,6 +1,8 @@
 import {
   createStudioSchema,
   idParamSchema,
+  STUDIO_CATEGORIES,
+  STUDIO_CATEGORY_META,
   updateStudioSchema,
   type CreateStudioInput,
   type UpdateStudioInput,
@@ -12,7 +14,7 @@ import type { AuthBundle } from "../auth";
 import { createRequireAuth, requireOwnership } from "../middleware/auth";
 import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
 import { validateBody } from "../middleware/validate";
-import { Studio, toStudioWire, type StudioDoc } from "../models";
+import { Studio, toPublicStudioWire, toStudioWire, type StudioDoc } from "../models";
 
 /**
  * Protected studio mutations (auth boundary demonstration).
@@ -41,6 +43,33 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
     res.locals.studioId = parsed.data.id;
     next();
   }
+
+  /**
+   * Public featured list for the homepage.
+   *
+   * Selection rule: **newest listings first** (`createdAt` descending, `_id`
+   * descending as a stable tie-breaker), capped at six. Review aggregates are
+   * still sparse, so a "top rated" rule would mostly order by zero; switch to
+   * `{ rating: -1, totalReviews: -1, createdAt: -1 }` once reviews are
+   * meaningful. Fewer than six listings simply returns what exists (possibly
+   * an empty array) with `200`.
+   */
+  router.get("/studios/featured", async (_req, res, next) => {
+    try {
+      const docs = await Studio.find()
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(6)
+        .lean();
+      sendSuccess(res, docs.map((doc) => toPublicStudioWire(doc as unknown as StudioDoc)));
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
+
+  /** Canonical category metadata (wire value, display label, description). */
+  router.get("/studios/categories", (_req, res) => {
+    sendSuccess(res, STUDIO_CATEGORIES.map((value) => STUDIO_CATEGORY_META[value]));
+  });
 
   router.post("/studios", requireAuth, validateBody(createStudioSchema), async (req, res, next) => {
     try {
