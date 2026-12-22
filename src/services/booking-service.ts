@@ -125,6 +125,26 @@ async function acquireBookingLock(key: string, holder: string): Promise<() => Pr
   }
 }
 
+/**
+ * Run `work` while holding the per-studio/date booking lock. Every state
+ * transition that can create a confirmed overlap (create, confirm) MUST use it.
+ */
+export async function withBookingLock<T>(
+  studioId: string,
+  bookingDate: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const release = await acquireBookingLock(
+    `${studioId}:${bookingDate}`,
+    `${process.pid}:${randomUUID()}`,
+  );
+  try {
+    return await work();
+  } finally {
+    await release();
+  }
+}
+
 function toMinutes(hhmm: string): number {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return hours * 60 + minutes;
@@ -216,12 +236,7 @@ export async function createBooking({
     input.endTime,
   );
 
-  const release = await acquireBookingLock(
-    `${studio._id.toString()}:${input.bookingDate}`,
-    `${process.pid}:${randomUUID()}`,
-  );
-
-  try {
+  return withBookingLock(studio._id.toString(), input.bookingDate, async () => {
     const conflict = await Booking.findOne({
       studioId: studio._id,
       bookingDate: input.bookingDate,
@@ -256,9 +271,7 @@ export async function createBooking({
       status: "Pending",
     } as unknown as BookingDoc);
     return doc.toObject() as BookingDoc;
-  } finally {
-    await release();
-  }
+  });
 }
 
 /** Confirmed windows for the availability convenience endpoint. */

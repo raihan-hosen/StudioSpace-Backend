@@ -111,7 +111,7 @@ export function createDashboardRouter(bundle: AuthBundle): Router {
           title: `Requested ${booking.studioTitle}`,
           description: `${booking.bookingDate} · ${booking.startTime}–${booking.endTime}`,
           createdAt: booking.createdAt.toISOString(),
-          href: "/dashboard/bookings",
+          href: "/my-bookings",
           status: booking.status,
           sortAt: booking.createdAt.getTime(),
         });
@@ -123,7 +123,7 @@ export function createDashboardRouter(bundle: AuthBundle): Router {
           title: `Request for ${booking.studioTitle}`,
           description: `From ${booking.guestName} · ${booking.bookingDate} · ${booking.startTime}–${booking.endTime}`,
           createdAt: booking.createdAt.toISOString(),
-          href: "/dashboard/bookings",
+          href: "/my-bookings",
           status: booking.status,
           sortAt: booking.createdAt.getTime(),
         });

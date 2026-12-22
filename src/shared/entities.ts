@@ -208,6 +208,12 @@ export interface Booking {
   /** `totalHours * hourlyRate + securityDeposit`. */
   totalAmount: number;
   status: BookingStatus;
+  /** Set when a host confirms the request. */
+  confirmedAt?: string;
+  /** Set when the guest cancels or the host rejects. */
+  cancelledAt?: string;
+  /** Who ended the booking; `host` also covers rejection. */
+  cancelledBy?: "guest" | "host";
   createdAt: string;
   updatedAt: string;
 }

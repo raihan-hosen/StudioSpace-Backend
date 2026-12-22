@@ -49,6 +49,9 @@ export interface BookingDoc {
   securityDeposit: number;
   totalAmount: number;
   status: BookingStatus;
+  confirmedAt?: Date | null;
+  cancelledAt?: Date | null;
+  cancelledBy?: "guest" | "host" | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -81,6 +84,9 @@ const bookingSchema = new Schema<BookingDoc>(
     securityDeposit: { type: Number, required: true, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
     status: { type: String, required: true, enum: [...BOOKING_STATUSES], default: "Pending" },
+    confirmedAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    cancelledBy: { type: String, enum: ["guest", "host"], default: null },
   },
   { timestamps: true, collection: "bookings" },
 );
@@ -107,6 +113,9 @@ export function toBookingWire(doc: BookingDoc): BookingWire {
     securityDeposit: doc.securityDeposit,
     totalAmount: doc.totalAmount,
     status: doc.status,
+    ...(doc.confirmedAt ? { confirmedAt: doc.confirmedAt.toISOString() } : {}),
+    ...(doc.cancelledAt ? { cancelledAt: doc.cancelledAt.toISOString() } : {}),
+    ...(doc.cancelledBy ? { cancelledBy: doc.cancelledBy } : {}),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };

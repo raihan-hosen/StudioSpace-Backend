@@ -391,6 +391,17 @@ export const listStudiosQuerySchema = paginationQuerySchema
     }
   });
 
+/** `GET /api/bookings/my` and `GET /api/host/bookings` query. */
+export const bookingListQuerySchema = paginationQuerySchema.extend({
+  status: z
+    .enum(BOOKING_STATUSES, {
+      message: `status must be one of: ${BOOKING_STATUSES.join(", ")}`,
+    })
+    .optional(),
+});
+
+export type BookingListQuery = z.output<typeof bookingListQuerySchema>;
+
 /** `GET /api/bookings` query — filter by status and/or studio. */
 export const listBookingsQuerySchema = paginationQuerySchema.extend({
   status: z
