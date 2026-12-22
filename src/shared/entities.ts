@@ -92,6 +92,25 @@ export interface Studio {
  */
 export type PublicStudio = Omit<Studio, "ownerId" | "ownerEmail" | "ownerName">;
 
+/** Safe, display-only host information. Never includes contact or account fields. */
+export interface PublicStudioHost {
+  /** Display name of the studio owner. */
+  name: string;
+  /** Optional profile image URL. */
+  avatarUrl?: string;
+}
+
+/** Studio detail payload: public listing fields plus safe host display info. */
+export type PublicStudioDetail = PublicStudio & {
+  host: PublicStudioHost;
+};
+
+/** A review as shown publicly: author identity is reduced to a display name. */
+export type PublicReview = Pick<
+  Review,
+  "id" | "guestName" | "rating" | "comment" | "createdAt"
+>;
+
 /** A booking of a studio by a guest for one date/time window. */
 export interface Booking {
   /** Stable booking id. */

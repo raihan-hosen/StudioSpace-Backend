@@ -28,7 +28,7 @@ const seedStudios = [
       postalCode: "11211",
     },
     imageUrl: "/images/studio-northlight.jpg",
-    gallery: ["/images/studio-northlight.jpg"],
+    gallery: ["/images/studio-northlight.jpg", "/images/about-studio.jpg", "/images/hero-studio.jpg"],
     amenities: ["Cyc wall", "Drive-in access", "Hair & makeup room"],
     overview:
       "A converted warehouse loft with north-facing glass, a curved cyc wall and polished concrete floors.",
@@ -46,7 +46,7 @@ const seedStudios = [
       postalCode: "90042",
     },
     imageUrl: "/images/studio-reverb.jpg",
-    gallery: ["/images/studio-reverb.jpg"],
+    gallery: ["/images/studio-reverb.jpg", "/images/studio-session.jpg"],
     amenities: ["Live room", "Isolation booth", "Analog console"],
     overview:
       "A wood-lined live room with an isolation booth and a maintained analog console for tracking and overdubs.",
@@ -64,7 +64,7 @@ const seedStudios = [
       postalCode: "30303",
     },
     imageUrl: "/images/studio-frame24.jpg",
-    gallery: ["/images/studio-frame24.jpg"],
+    gallery: ["/images/studio-frame24.jpg", "/images/feature-cinema.jpg"],
     amenities: ["Blackout stage", "Lighting grid", "Screening room"],
     overview:
       "A true blackout stage with a lighting grid and a screening room, built for crew days that need space.",

@@ -21,5 +21,5 @@ export {
   type StudioLocationDoc,
 } from "./studio";
 export { Booking, toBookingWire, type BookingDoc } from "./booking";
-export { Review, toReviewWire, type ReviewDoc } from "./review";
+export { Review, toPublicReviewWire, toReviewWire, type ReviewDoc } from "./review";
 export { Wishlist, toWishlistWire, type WishlistDoc } from "./wishlist";

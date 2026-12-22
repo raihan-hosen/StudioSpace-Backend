@@ -2,11 +2,13 @@ import {
   createStudioSchema,
   idParamSchema,
   listStudiosQuerySchema,
+  paginationQuerySchema,
   STUDIO_CATEGORIES,
   STUDIO_CATEGORY_META,
   updateStudioSchema,
   type CreateStudioInput,
   type ListStudiosQuery,
+  type PaginationQuery,
   type StudioSortOption,
   type UpdateStudioInput,
 } from "../shared";
@@ -17,7 +19,16 @@ import type { AuthBundle } from "../auth";
 import { createRequireAuth, requireOwnership } from "../middleware/auth";
 import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
 import { validateBody, validateQuery, validatedQuery } from "../middleware/validate";
-import { Studio, toPublicStudioWire, toStudioWire, type StudioDoc } from "../models";
+import {
+  Review,
+  Studio,
+  User,
+  toPublicReviewWire,
+  toPublicStudioWire,
+  toStudioWire,
+  type ReviewDoc,
+  type StudioDoc,
+} from "../models";
 
 /** Stable sort orders for `GET /api/studios` (ties broken by `_id`). */
 const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {
@@ -153,6 +164,77 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
         sendSuccess(
           res,
           docs.map((doc) => toPublicStudioWire(doc as unknown as StudioDoc)),
+          { pagination: { query: { page, limit }, total } },
+        );
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  /** Invalid ObjectIds are indistinguishable from missing records: both 404. */
+  function publicStudioId(req: Request, res: Response): string | null {
+    const id = req.params.id;
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
+      sendFailure(res, "NOT_FOUND", "Studio not found");
+      return null;
+    }
+    return id;
+  }
+
+  /**
+   * Public studio detail. Returns the same safe listing projection as the
+   * browse endpoints plus display-only host info (name/avatar) — never the
+   * owner's email, id or any account field.
+   */
+  router.get("/studios/:id", async (req, res, next) => {
+    const id = publicStudioId(req, res);
+    if (!id) return;
+    try {
+      const doc = await Studio.findById(id).lean();
+      if (!doc) {
+        sendFailure(res, "NOT_FOUND", "Studio not found");
+        return;
+      }
+      const owner = await User.findById(doc.ownerId).select("name avatarUrl").lean();
+      sendSuccess(res, {
+        ...toPublicStudioWire(doc as unknown as StudioDoc),
+        host: {
+          name: owner?.name ?? doc.ownerName,
+          ...(owner?.avatarUrl ? { avatarUrl: owner.avatarUrl } : {}),
+        },
+      });
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
+
+  /** Paginated public reviews for one studio (newest first). */
+  router.get(
+    "/studios/:id/reviews",
+    validateQuery(paginationQuerySchema),
+    async (req, res, next) => {
+      const id = publicStudioId(req, res);
+      if (!id) return;
+      const { page, limit } = validatedQuery<PaginationQuery>(res);
+      try {
+        if (!(await Studio.findById(id).select("_id").lean())) {
+          sendFailure(res, "NOT_FOUND", "Studio not found");
+          return;
+        }
+        const [docs, total] = await Promise.all([
+          Review.find()
+            .where("studioId")
+            .equals(id)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean(),
+          Review.countDocuments().where("studioId").equals(id),
+        ]);
+        sendSuccess(
+          res,
+          docs.map((doc) => toPublicReviewWire(doc as unknown as ReviewDoc)),
           { pagination: { query: { page, limit }, total } },
         );
       } catch (error: unknown) {

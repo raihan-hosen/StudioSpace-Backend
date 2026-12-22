@@ -1,4 +1,4 @@
-import type { Review as ReviewWire } from "../shared";
+import type { PublicReview, Review as ReviewWire } from "../shared";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**
@@ -52,5 +52,16 @@ export function toReviewWire(doc: ReviewDoc): ReviewWire {
     ...(doc.comment ? { comment: doc.comment } : {}),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+/** Public review shape: author id, studio id and internal timestamps removed. */
+export function toPublicReviewWire(doc: ReviewDoc): PublicReview {
+  return {
+    id: doc._id.toString(),
+    guestName: doc.guestName,
+    rating: doc.rating,
+    ...(doc.comment ? { comment: doc.comment } : {}),
+    createdAt: doc.createdAt.toISOString(),
   };
 }
