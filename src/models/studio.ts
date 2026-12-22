@@ -97,6 +97,11 @@ const studioSchema = new Schema<StudioDoc>(
 
 studioSchema.index({ ownerId: 1 });
 studioSchema.index({ category: 1 });
+// Discovery filters/sorts (GET /api/studios).
+studioSchema.index({ category: 1, createdAt: -1 });
+studioSchema.index({ hourlyRate: 1, _id: 1 });
+studioSchema.index({ maxCapacity: 1 });
+studioSchema.index({ rating: -1, totalReviews: -1 });
 // Featured listings: newest first, `_id` breaks ties so the order is stable.
 studioSchema.index({ createdAt: -1, _id: -1 });
 studioSchema.index({ "location.city": 1 });

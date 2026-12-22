@@ -316,14 +316,46 @@ export type AddToWishlistInput = z.output<typeof addToWishlistSchema>;
  * opt-in and validated, so `?category=nope` is a 400 rather than an
  * unfiltered list.
  */
-export const listStudiosQuerySchema = paginationQuerySchema.extend({
-  category: categoryField.optional(),
-  /** Free-text search over title/overview/city. */
-  q: z.string().trim().min(1, MSG.empty("q")).max(100, MSG.tooLong("q", 100)).optional(),
-  city: z.string().trim().min(1, MSG.empty("city")).max(100, MSG.tooLong("city", 100)).optional(),
-  /** Only studios owned by this user (id, not email). */
-  ownerId: idSchema.optional(),
-});
+/** Allowed ordering for `GET /api/studios`. */
+export const STUDIO_SORT_OPTIONS = ["newest", "rate-asc", "rate-desc", "rating"] as const;
+export type StudioSortOption = (typeof STUDIO_SORT_OPTIONS)[number];
+
+/** Query-string numbers: an omitted or empty value means "no filter". */
+function optionalQueryNumber(schema: z.ZodType<number>) {
+  return z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? undefined : value),
+    schema.optional(),
+  );
+}
+
+export const listStudiosQuerySchema = paginationQuerySchema
+  .extend({
+    category: categoryField.optional(),
+    /** Free-text search over title/overview/city/country. */
+    q: z.string().trim().min(1, MSG.empty("q")).max(100, MSG.tooLong("q", 100)).optional(),
+    /** City or country name, matched case-insensitively. */
+    location: z
+      .string()
+      .trim()
+      .min(1, MSG.empty("location"))
+      .max(100, MSG.tooLong("location", 100))
+      .optional(),
+    minRate: optionalQueryNumber(z.coerce.number().min(0, "minRate must be 0 or greater")),
+    maxRate: optionalQueryNumber(z.coerce.number().min(0, "maxRate must be 0 or greater")),
+    minCapacity: optionalQueryNumber(
+      z.coerce.number().int("minCapacity must be a whole number").min(1, "minCapacity must be 1 or greater"),
+    ),
+    sort: z.enum(STUDIO_SORT_OPTIONS).default("newest"),
+  })
+  .superRefine((value, ctx) => {
+    if (value.minRate !== undefined && value.maxRate !== undefined && value.minRate > value.maxRate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxRate"],
+        message: "maxRate must be greater than or equal to minRate",
+      });
+    }
+  });
 
 /** `GET /api/bookings` query — filter by status and/or studio. */
 export const listBookingsQuerySchema = paginationQuerySchema.extend({

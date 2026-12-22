@@ -265,6 +265,43 @@ describe("listStudiosQuerySchema", () => {
   it("rejects unsupported category filters", () => {
     expectReject({ category: "jazz" }, listStudiosQuerySchema, "category");
   });
+
+  it("accepts and coerces discovery filters", () => {
+    const parsed = listStudiosQuerySchema.parse({
+      q: "  northlight  ",
+      category: "photography",
+      minRate: "50",
+      maxRate: "120",
+      minCapacity: "10",
+      location: "Brooklyn",
+      sort: "rate-asc",
+      page: "2",
+      limit: "12",
+    });
+    assert.equal(parsed.q, "northlight");
+    assert.equal(parsed.minRate, 50);
+    assert.equal(parsed.maxRate, 120);
+    assert.equal(parsed.minCapacity, 10);
+    assert.equal(parsed.sort, "rate-asc");
+  });
+
+  it("defaults sort and treats empty numeric filters as absent", () => {
+    const parsed = listStudiosQuerySchema.parse({ minRate: "", maxRate: "", sort: undefined });
+    assert.equal(parsed.sort, "newest");
+    assert.equal(parsed.minRate, undefined);
+    assert.equal(parsed.maxRate, undefined);
+  });
+
+  it("rejects invalid discovery filters", () => {
+    expectReject({ sort: "cheapest" }, listStudiosQuerySchema, "sort");
+    expectReject({ minRate: "-1" }, listStudiosQuerySchema, "minRate");
+    expectReject({ minCapacity: "0" }, listStudiosQuerySchema, "minCapacity");
+    expectReject(
+      { minRate: "100", maxRate: "50" },
+      listStudiosQuerySchema,
+      "maxRate",
+    );
+  });
 });
 
 describe("auth schemas", () => {

@@ -1,20 +1,39 @@
 import {
   createStudioSchema,
   idParamSchema,
+  listStudiosQuerySchema,
   STUDIO_CATEGORIES,
   STUDIO_CATEGORY_META,
   updateStudioSchema,
   type CreateStudioInput,
+  type ListStudiosQuery,
+  type StudioSortOption,
   type UpdateStudioInput,
 } from "../shared";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { Types } from "mongoose";
+import { Types, type QueryFilter } from "mongoose";
 
 import type { AuthBundle } from "../auth";
 import { createRequireAuth, requireOwnership } from "../middleware/auth";
 import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
-import { validateBody } from "../middleware/validate";
+import { validateBody, validateQuery, validatedQuery } from "../middleware/validate";
 import { Studio, toPublicStudioWire, toStudioWire, type StudioDoc } from "../models";
+
+/** Stable sort orders for `GET /api/studios` (ties broken by `_id`). */
+const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {
+  newest: { createdAt: -1, _id: -1 },
+  "rate-asc": { hourlyRate: 1, _id: 1 },
+  "rate-desc": { hourlyRate: -1, _id: -1 },
+  rating: { rating: -1, totalReviews: -1, _id: -1 },
+};
+
+/**
+ * Escape every regex metacharacter so user input is matched literally. This is
+ * what keeps `?q=.*` (or a raw `$where`) from becoming a Mongo operator.
+ */
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /**
  * Protected studio mutations (auth boundary demonstration).
@@ -70,6 +89,77 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
   router.get("/studios/categories", (_req, res) => {
     sendSuccess(res, STUDIO_CATEGORIES.map((value) => STUDIO_CATEGORY_META[value]));
   });
+
+  /**
+   * Public studio discovery: `GET /api/studios`.
+   *
+   * Every filter is validated and typed by `listStudiosQuerySchema`; the
+   * MongoDB filter is assembled only from those typed values (numbers, enum
+   * members, escaped regexes) so no user-supplied operator can reach Mongo.
+   *
+   * Text search limitation: `q` is a case-insensitive substring match over
+   * title/overview/city/country. It cannot use the `studio_search_text` index
+   * because MongoDB `$text` matches whole stemmed words only ("north" would
+   * miss "Northlight") and does not cover location fields. At marketplace
+   * scale the escaped-regex scan is acceptable; move to `$text` or Atlas
+   * Search when the collection grows.
+   */
+  router.get(
+    "/studios",
+    validateQuery(listStudiosQuerySchema),
+    async (_req, res, next) => {
+      try {
+        const query = validatedQuery<ListStudiosQuery>(res);
+        const { category, q, location, minRate, maxRate, minCapacity, sort, page, limit } = query;
+
+        const filter: QueryFilter<StudioDoc> = {};
+        if (category) filter.category = category;
+        if (minRate !== undefined || maxRate !== undefined) {
+          filter.hourlyRate = {
+            ...(minRate !== undefined ? { $gte: minRate } : {}),
+            ...(maxRate !== undefined ? { $lte: maxRate } : {}),
+          };
+        }
+        if (minCapacity !== undefined) filter.maxCapacity = { $gte: minCapacity };
+
+        // `$and` lets text and location both contribute an `$or` clause.
+        const conditions: QueryFilter<StudioDoc>[] = [];
+        if (q) {
+          const pattern = new RegExp(escapeRegex(q), "i");
+          conditions.push({
+            $or: [
+              { title: pattern },
+              { overview: pattern },
+              { "location.city": pattern },
+              { "location.country": pattern },
+            ],
+          });
+        }
+        if (location) {
+          const pattern = new RegExp(escapeRegex(location), "i");
+          conditions.push({ $or: [{ "location.city": pattern }, { "location.country": pattern }] });
+        }
+        if (conditions.length > 0) filter.$and = conditions;
+
+        const [docs, total] = await Promise.all([
+          Studio.find(filter)
+            .sort(STUDIO_SORTS[sort])
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean(),
+          Studio.countDocuments(filter),
+        ]);
+
+        sendSuccess(
+          res,
+          docs.map((doc) => toPublicStudioWire(doc as unknown as StudioDoc)),
+          { pagination: { query: { page, limit }, total } },
+        );
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
 
   router.post("/studios", requireAuth, validateBody(createStudioSchema), async (req, res, next) => {
     try {
