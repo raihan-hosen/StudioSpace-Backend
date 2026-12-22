@@ -263,6 +263,13 @@ export const updateBookingStatusSchema = z
   })
   .strict();
 
+/** `GET /api/studios/:id/availability?date=YYYY-MM-DD` query. */
+export const studioAvailabilityQuerySchema = z.object({
+  date: z.iso.date("date must be a valid YYYY-MM-DD date"),
+});
+
+export type StudioAvailabilityQuery = z.output<typeof studioAvailabilityQuerySchema>;
+
 export type CreateBookingInput = z.output<typeof createBookingSchema>;
 export type UpdateBookingStatusInput = z.output<typeof updateBookingStatusSchema>;
 

@@ -89,6 +89,18 @@ export const STUDIO_CATEGORY_CARDS = [
   STUDIO_CATEGORY_META.event,
 ] as const;
 
+/** Daily operating window for bookings (24-hour `HH:mm`). */
+export interface OperatingHours {
+  open: string;
+  close: string;
+}
+
+/**
+ * Configured studio operating hours. One daily window for now; per-studio or
+ * per-weekday hours would extend this shape without changing the booking rule.
+ */
+export const STUDIO_OPERATING_HOURS: OperatingHours = { open: "08:00", close: "22:00" };
+
 /** Booking lifecycle states (canonical wire values — casing is significant). */
 export const BOOKING_STATUSES = [
   "Pending",

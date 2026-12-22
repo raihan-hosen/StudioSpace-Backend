@@ -92,6 +92,20 @@ export interface Studio {
  */
 export type PublicStudio = Omit<Studio, "ownerId" | "ownerEmail" | "ownerName">;
 
+/** Confirmed time window for a studio on one date. */
+export interface BookedWindow {
+  startTime: string;
+  endTime: string;
+}
+
+/** Convenience availability payload for the booking form (not authoritative). */
+export interface StudioAvailability {
+  date: string;
+  operatingHours: { open: string; close: string };
+  /** Confirmed bookings only; pending requests never block a slot. */
+  confirmed: BookedWindow[];
+}
+
 /** Safe, display-only host information. Never includes contact or account fields. */
 export interface PublicStudioHost {
   /** Display name of the studio owner. */

@@ -5,10 +5,13 @@ import {
   paginationQuerySchema,
   STUDIO_CATEGORIES,
   STUDIO_CATEGORY_META,
+  STUDIO_OPERATING_HOURS,
+  studioAvailabilityQuerySchema,
   updateStudioSchema,
   type CreateStudioInput,
   type ListStudiosQuery,
   type PaginationQuery,
+  type StudioAvailabilityQuery,
   type StudioSortOption,
   type UpdateStudioInput,
 } from "../shared";
@@ -29,6 +32,7 @@ import {
   type ReviewDoc,
   type StudioDoc,
 } from "../models";
+import { confirmedWindows } from "../services/booking-service";
 
 /** Stable sort orders for `GET /api/studios` (ties broken by `_id`). */
 const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {
@@ -237,6 +241,34 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
           docs.map((doc) => toPublicReviewWire(doc as unknown as ReviewDoc)),
           { pagination: { query: { page, limit }, total } },
         );
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Availability convenience for the booking form: confirmed windows only.
+   * The POST response remains authoritative (a window can be confirmed
+   * between this check and the submit).
+   */
+  router.get(
+    "/studios/:id/availability",
+    validateQuery(studioAvailabilityQuerySchema),
+    async (req, res, next) => {
+      const id = publicStudioId(req, res);
+      if (!id) return;
+      const { date } = validatedQuery<StudioAvailabilityQuery>(res);
+      try {
+        if (!(await Studio.findById(id).select("_id").lean())) {
+          sendFailure(res, "NOT_FOUND", "Studio not found");
+          return;
+        }
+        sendSuccess(res, {
+          date,
+          operatingHours: STUDIO_OPERATING_HOURS,
+          confirmed: await confirmedWindows(id, date),
+        });
       } catch (error: unknown) {
         next(error);
       }
