@@ -5,13 +5,13 @@ import {
   type ApiErrorDetail,
   type PaginationMeta,
   type PaginationQuery,
-} from "@studiospace/shared";
+} from "../shared";
 import type { Response } from "express";
 
 import { getRequestId } from "./requestId";
 
 /**
- * The two response envelopes from `@studiospace/shared`, as Express helpers.
+ * The two response envelopes from ``, as Express helpers.
  *
  * Every `/api/*` response goes through one of these, so the shape (and the
  * `X-Request-Id` header) is identical everywhere. See `docs/API.md`.

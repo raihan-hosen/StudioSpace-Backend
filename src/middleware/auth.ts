@@ -1,4 +1,4 @@
-import type { User as UserWire } from "@studiospace/shared";
+import type { User as UserWire } from "../shared";
 import { fromNodeHeaders } from "better-auth/node";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 

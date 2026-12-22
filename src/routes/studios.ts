@@ -4,7 +4,7 @@ import {
   updateStudioSchema,
   type CreateStudioInput,
   type UpdateStudioInput,
-} from "@studiospace/shared";
+} from "../shared";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { Types } from "mongoose";
 

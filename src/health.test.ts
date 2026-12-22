@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import { after, before, test } from "node:test";
 
-import { REQUEST_ID_HEADER } from "@studiospace/shared";
+import { REQUEST_ID_HEADER } from "./shared";
 
 import { createApp } from "./app";
 

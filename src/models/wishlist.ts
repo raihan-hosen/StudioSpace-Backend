@@ -1,4 +1,4 @@
-import type { Wishlist as WishlistWire } from "@studiospace/shared";
+import type { Wishlist as WishlistWire } from "../shared";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

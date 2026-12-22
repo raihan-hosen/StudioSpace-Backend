@@ -1,4 +1,4 @@
-import { loginSchema, registerSchema, safeRedirectPath } from "@studiospace/shared";
+import { loginSchema, registerSchema, safeRedirectPath } from "../shared";
 import { fromNodeHeaders } from "better-auth/node";
 import { Router, type Response } from "express";
 
@@ -30,6 +30,18 @@ function asAuthError(error: unknown): BetterAuthErrorLike {
 function loginErrorUrl(clientUrl: string, errorCode: string, redirect: string): string {
   const url = new URL("/login", clientUrl);
   url.searchParams.set("error", errorCode);
+  url.searchParams.set("redirect", redirect);
+  return url.toString();
+}
+
+/**
+ * Base URL for Better Auth's OAuth error redirect. It must NOT already carry an
+ * `error` param: Better Auth appends the real provider error (e.g.
+ * `access_denied`, `redirect_uri_mismatch`, `state_not_found`), and a duplicate
+ * would make the login page read the wrong (first) value.
+ */
+function loginCallbackErrorUrl(clientUrl: string, redirect: string): string {
+  const url = new URL("/login", clientUrl);
   url.searchParams.set("redirect", redirect);
   return url.toString();
 }
@@ -169,7 +181,7 @@ export function createAuthRouter(bundle: AuthBundle, allowedOrigins: readonly st
         body: {
           provider: "google",
           callbackURL: `${bundle.clientUrl}${redirect}`,
-          errorCallbackURL: loginErrorUrl(bundle.clientUrl, "google", redirect),
+          errorCallbackURL: loginCallbackErrorUrl(bundle.clientUrl, redirect),
         },
         headers: fromNodeHeaders(req.headers),
         returnHeaders: true,
@@ -183,7 +195,11 @@ export function createAuthRouter(bundle: AuthBundle, allowedOrigins: readonly st
     } catch (error: unknown) {
       const authError = asAuthError(error);
       console.error("[auth] google sign-in failed:", authError.message ?? "unknown error");
-      res.redirect(302, loginErrorUrl(bundle.clientUrl, "google", redirect));
+      const code =
+        (error as { code?: unknown } | null)?.code === "SERVICE_UNAVAILABLE"
+          ? "google_unavailable"
+          : "google";
+      res.redirect(302, loginErrorUrl(bundle.clientUrl, code, redirect));
     }
   });
 

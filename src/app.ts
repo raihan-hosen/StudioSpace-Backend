@@ -2,7 +2,7 @@ import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 
-import { getAuthBundle, type AuthBundle } from "./auth";
+import { getAuthBundle, isGoogleConfigured, type AuthBundle } from "./auth";
 import { redactCredentials } from "./config/db";
 import { env } from "./config/env";
 import { createRequireAuth } from "./middleware/auth";
@@ -34,11 +34,13 @@ function lazyAuthBundle(): AuthBundle {
     get auth() {
       return getAuthBundle().auth;
     },
+    // Provider availability and redirect origins come straight from env: the
+    // login page can render even when MongoDB (and therefore Better Auth) is down.
     get googleEnabled() {
-      return getAuthBundle().googleEnabled;
+      return isGoogleConfigured();
     },
     get clientUrl() {
-      return getAuthBundle().clientUrl;
+      return env.clientUrl;
     },
     get usesMongoDatabase() {
       return getAuthBundle().usesMongoDatabase;

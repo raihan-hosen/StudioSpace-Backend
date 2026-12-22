@@ -6,8 +6,8 @@ import {
   type User as BetterAuthUser,
 } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import type { User as UserWire } from "@studiospace/shared";
-import { passwordSchema } from "@studiospace/shared";
+import type { User as UserWire } from "./shared";
+import { passwordSchema } from "./shared";
 import mongoose from "mongoose";
 import type { Db } from "mongodb";
 
@@ -63,7 +63,12 @@ function lazyMongoDb(): Db {
     get(_target, property) {
       const db = mongoose.connection.db;
       if (!db) {
-        throw new Error("Database is not connected");
+        // Tagged so the central error handler answers 503 instead of 500 when
+        // Better Auth is touched while MongoDB is unreachable.
+        throw Object.assign(new Error("Database is not connected"), {
+          statusCode: 503,
+          code: "SERVICE_UNAVAILABLE",
+        });
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const value = (db as any)[property];
@@ -107,12 +112,17 @@ export interface AuthBundle {
   usesMongoDatabase: boolean;
 }
 
+/** Whether both Google OAuth credentials are present in the environment. */
+export function isGoogleConfigured(): boolean {
+  return Boolean(env.googleClientId && env.googleClientSecret);
+}
+
 function resolveGoogle(
   override: CreateAuthOptions["google"],
 ): GoogleCredentials | null {
   if (override === null) return null;
   if (override) return override;
-  if (env.googleClientId && env.googleClientSecret) {
+  if (isGoogleConfigured()) {
     return { clientId: env.googleClientId, clientSecret: env.googleClientSecret };
   }
   return null;

@@ -1,4 +1,4 @@
-import type { User as UserWire } from "@studiospace/shared";
+import type { User as UserWire } from "../shared";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

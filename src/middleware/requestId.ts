@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { REQUEST_ID_HEADER, REQUEST_ID_PATTERN } from "@studiospace/shared";
+import { REQUEST_ID_HEADER, REQUEST_ID_PATTERN } from "../shared";
 import type { NextFunction, Request, Response } from "express";
 
 /**

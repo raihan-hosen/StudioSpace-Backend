@@ -1,4 +1,4 @@
-import type { ApiErrorDetail } from "@studiospace/shared";
+import type { ApiErrorDetail } from "../shared";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import type { ZodType, ZodError } from "zod";
 
@@ -7,7 +7,7 @@ import { sendValidationError } from "./respond";
 /**
  * Zod validation middleware.
  *
- * Parses the request with the canonical schema from `@studiospace/shared` and
+ * Parses the request with the canonical schema from `` and
  * either forwards the **parsed** value (defaults applied, strings trimmed,
  * query numbers coerced) or fails the request with a `VALIDATION_ERROR`
  * carrying one `details` entry per problem.

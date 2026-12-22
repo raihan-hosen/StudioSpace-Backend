@@ -1,0 +1,151 @@
+/**
+ * Canonical entity types for StudioSpace.
+ *
+ * These are the *wire* shapes: what the API returns and what the client types
+ * against. They are deliberately plain interfaces (no `Date`, no Mongoose
+ * documents) so both ends share them without a runtime dependency.
+ *
+ * On the server, Mongoose documents are converted to these shapes before they
+ * leave the route handler (`toJSON()`/explicit mapping in
+ * `server/src/models/`). On the client they are the `data` slot of
+ * {@link ApiSuccess}.
+ *
+ * IDs are stable opaque strings (MongoDB `ObjectId` hex, or any UUID the server
+ * issues). **Email is display/index metadata only** — authorization always
+ * keys off the id (`ownerId`, `guestId`, `hostId`), never the email address.
+ */
+
+import type { BookingStatus, StudioCategory } from "./enums";
+
+/** Geographic location attached to a studio. */
+export interface Location {
+  /** Free-text street address, e.g. "123 Studio Lane". */
+  address: string;
+  /** City name — indexed for filtering. */
+  city: string;
+  /** ISO 3166-1 alpha-2 country code, e.g. "US". */
+  country: string;
+  /** Optional postal code. */
+  postalCode?: string;
+  /** Optional geographic coordinates. */
+  coordinates?: {
+    lat: number;
+    lng: number;
+  };
+}
+
+/**
+ * A platform account. `id` is the authorization identity; `email` is kept for
+ * display, login lookup and uniqueness only.
+ */
+export interface User {
+  /** Stable, opaque account id. The only identity used for authz checks. */
+  id: string;
+  /** Login address — display/index/unique only, never an authz key. */
+  email: string;
+  /** Name shown in the UI. */
+  name: string;
+  /** Optional profile image URL (resolved against the image host). */
+  avatarUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A bookable studio listing. */
+export interface Studio {
+  /** Stable listing id — the authorization key for ownership. */
+  id: string;
+  title: string;
+  category: StudioCategory;
+  /** Price per hour in the smallest currency unit's decimal form (e.g. 45.5). */
+  hourlyRate: number;
+  /** Refundable deposit held for the booking. */
+  securityDeposit: number;
+  /** Maximum number of people allowed at once. */
+  maxCapacity: number;
+  location: Location;
+  /** Primary cover image URL/path. */
+  imageUrl?: string;
+  /** Additional images, in display order. */
+  gallery: string[];
+  /** Free-form feature list, e.g. ["Wi-Fi", "Green screen"]. */
+  amenities: string[];
+  /** Long-form description shown on the listing page. */
+  overview: string;
+  /** Stable id of the owning user — the authorization key for edits. */
+  ownerId: string;
+  /** Denormalized owner email for display; not an authz key. */
+  ownerEmail: string;
+  /** Denormalized owner display name. */
+  ownerName: string;
+  /** Aggregate score, 0–5. `0` while there are no reviews. */
+  rating: number;
+  /** Number of reviews contributing to `rating`. */
+  totalReviews: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A booking of a studio by a guest for one date/time window. */
+export interface Booking {
+  /** Stable booking id. */
+  id: string;
+  /** The studio being booked. */
+  studioId: string;
+  /** Denormalized studio title for list views. */
+  studioTitle: string;
+  /** Stable id of the guest — the authorization key for the guest. */
+  guestId: string;
+  /** Denormalized guest email for display; not an authz key. */
+  guestEmail: string;
+  /** Denormalized guest display name. */
+  guestName: string;
+  /** Stable id of the studio owner (host) — the authorization key for the host. */
+  hostId: string;
+  /** Calendar date of the booking, `YYYY-MM-DD`. */
+  bookingDate: string;
+  /** Start time, `HH:mm` (24-hour, local to the studio). */
+  startTime: string;
+  /** End time, `HH:mm` (24-hour, local to the studio); must be after `startTime`. */
+  endTime: string;
+  /** Duration in hours; derived from the time window. */
+  totalHours: number;
+  /** Hourly rate at the time of booking (snapshot, not the studio's current rate). */
+  hourlyRate: number;
+  /** Security deposit at the time of booking (snapshot). */
+  securityDeposit: number;
+  /** `totalHours * hourlyRate + securityDeposit`. */
+  totalAmount: number;
+  status: BookingStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A guest's review of a studio they booked. */
+export interface Review {
+  /** Stable review id. */
+  id: string;
+  /** The review's target studio. */
+  studioId: string;
+  /** Stable id of the author — the authorization key for edits/deletes. */
+  guestId: string;
+  /** Denormalized author display name. */
+  guestName: string;
+  /** Rating given, 1–5. */
+  rating: number;
+  /** Optional written feedback. */
+  comment?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A guest's saved studio. `userId + studioId` is unique. */
+export interface Wishlist {
+  /** Stable wishlist entry id. */
+  id: string;
+  /** Stable id of the saving user — the authorization key. */
+  userId: string;
+  /** The saved studio. */
+  studioId: string;
+  createdAt: string;
+}

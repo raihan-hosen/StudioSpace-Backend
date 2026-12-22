@@ -5,7 +5,7 @@
  * Each file exports:
  * - the typed `…Doc` storage interface,
  * - the Mongoose model with its justified indexes (see file headers),
- * - `to…Wire()` mapping to the shared `@studiospace/shared` entity type —
+ * - `to…Wire()` mapping to the shared `` entity type —
  *   the boundary between MongoDB documents and API responses.
  *
  * Import models from here (`import { Studio } from "../models"`) so model

@@ -7,7 +7,7 @@ import {
   createStudioSchema,
   listStudiosQuerySchema,
   type ListStudiosQuery,
-} from "@studiospace/shared";
+} from "../shared";
 import express, { type Request, type Response } from "express";
 
 import { errorHandler } from "../app";

@@ -2,13 +2,13 @@ import {
   STUDIO_CATEGORIES,
   type Studio as StudioWire,
   type StudioCategory,
-} from "@studiospace/shared";
+} from "../shared";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**
  * Studio listings.
  *
- * The shared `@studiospace/shared` entity type is the wire contract; this
+ * The shared `` entity type is the wire contract; this
  * file is the storage shape. `id`/`ownerId` are ObjectIds on disk and opaque
  * strings on the wire (see {@link toStudioWire}).
  *

@@ -1,4 +1,4 @@
-import type { Review as ReviewWire } from "@studiospace/shared";
+import type { Review as ReviewWire } from "../shared";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**
