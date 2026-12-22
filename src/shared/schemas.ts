@@ -208,6 +208,8 @@ export const updateStudioSchema = z
     gallery: galleryField.optional(),
     amenities: amenitiesField.optional(),
     overview: overviewField.optional(),
+    /** Owners can hide/reactivate a listing without deleting its booking history. */
+    isActive: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {

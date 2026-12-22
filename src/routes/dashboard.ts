@@ -135,7 +135,7 @@ export function createDashboardRouter(bundle: AuthBundle): Router {
           title: `Listed ${studio.title}`,
           description: `${studio.location.city}, ${studio.location.country} · $${studio.hourlyRate}/hr`,
           createdAt: studio.createdAt.toISOString(),
-          href: "/dashboard/studios",
+          href: "/my-listings",
           sortAt: studio.createdAt.getTime(),
         });
       }

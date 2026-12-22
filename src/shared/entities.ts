@@ -82,6 +82,11 @@ export interface Studio {
   rating: number;
   /** Number of reviews contributing to `rating`. */
   totalReviews: number;
+  /**
+   * Public visibility. Inactive listings stay in the owner's management view
+   * but are excluded from Explore, featured, detail and booking endpoints.
+   */
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }

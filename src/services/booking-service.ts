@@ -203,7 +203,10 @@ export async function createBooking({
   }
 
   const studio = await Studio.findById(input.studioId).lean();
-  if (!studio) throw new BookingError("NOT_FOUND", "Studio not found");
+  // Inactive listings are treated exactly like deleted ones for the public.
+  if (!studio || studio.isActive === false) {
+    throw new BookingError("NOT_FOUND", "Studio not found");
+  }
 
   validateWindow(input.bookingDate, input.startTime, input.endTime);
   const price = priceBooking(

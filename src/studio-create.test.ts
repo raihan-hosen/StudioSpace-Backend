@@ -9,7 +9,7 @@ import { createApp } from "./app";
 import type { AuthBundle } from "./auth";
 import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db";
 import { env } from "./config/env";
-import { Studio } from "./models";
+import { Booking, Studio, type BookingDoc } from "./models";
 import type { User as UserWire } from "./shared";
 
 /**
@@ -90,15 +90,45 @@ after(async () => {
 
 beforeEach(async () => {
   currentSession = null;
-  if (ready) await Studio.deleteMany({});
+  if (ready) {
+    await Studio.deleteMany({});
+    await Booking.deleteMany({});
+  }
 });
 
-function post(path: string, body: unknown): Promise<Response> {
+function request(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(`${baseUrl}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: CLIENT_ORIGIN },
-    body: JSON.stringify(body),
+    method,
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      origin: CLIENT_ORIGIN,
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
+}
+
+function post(path: string, body: unknown): Promise<Response> {
+  return request("POST", path, body);
+}
+
+function signInAs(who: UserWire): void {
+  currentSession = { user: who, session: { id: "session-1", expiresAt: new Date(Date.now() + 60_000) } };
+}
+
+const otherUser: UserWire = {
+  id: new Types.ObjectId().toString(),
+  email: "other@example.com",
+  name: "Other Owner",
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+async function createStudioAs(who: UserWire, overrides: Record<string, unknown> = {}) {
+  signInAs(who);
+  const response = await post("/api/studios", { ...validStudio, ...overrides });
+  const body = (await response.json()) as { data?: { id: string } };
+  assert.equal(response.status, 201);
+  return body.data!.id;
 }
 
 const validStudio = {
@@ -169,8 +199,101 @@ test("unsafe image references are rejected", async (t) => {
 
 test("upload endpoint rejects malformed images without calling the provider", async (t) => {
   if (!ready) return t.skip("MongoDB unavailable");
-  currentSession = { user, session: { id: "session-1", expiresAt: new Date(Date.now() + 60_000) } };
+  signInAs(user);
 
   const response = await post("/api/uploads/image", { image: "not-a-data-url" });
   assert.equal(response.status, 400);
+});
+
+test("GET /api/studios/mine only returns the session user's listings", async (t) => {
+  if (!ready) return t.skip("MongoDB unavailable");
+  await createStudioAs(user, { title: "Owned By Creator" });
+  await createStudioAs(otherUser, { title: "Owned By Other" });
+
+  signInAs(user);
+  const response = await request("GET", "/api/studios/mine");
+  const body = (await response.json()) as { data?: { title: string }[] };
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.data?.map((studio) => studio.title), ["Owned By Creator"]);
+});
+
+test("owner management GET/PATCH enforce ownership and 404s", async (t) => {
+  if (!ready) return t.skip("MongoDB unavailable");
+  const id = await createStudioAs(user);
+
+  signInAs(user);
+  const manage = await request("GET", `/api/studios/${id}/manage`);
+  assert.equal(manage.status, 200);
+
+  const missing = await request("GET", "/api/studios/000000000000000000000000/manage");
+  assert.equal(missing.status, 404);
+
+  signInAs(otherUser);
+  assert.equal((await request("GET", `/api/studios/${id}/manage`)).status, 403);
+  assert.equal(
+    (await request("PATCH", `/api/studios/${id}`, { title: "Hijacked Title" })).status,
+    403,
+  );
+
+  signInAs(user);
+  const updated = await request("PATCH", `/api/studios/${id}`, { title: "Updated Title" });
+  const body = (await updated.json()) as { data?: { title: string } };
+  assert.equal(updated.status, 200);
+  assert.equal(body.data?.title, "Updated Title");
+  assert.equal(
+    (await request("PATCH", "/api/studios/000000000000000000000000", { title: "Nope" })).status,
+    404,
+  );
+});
+
+test("delete policy: booked listings are deactivated, unbooked ones are removed", async (t) => {
+  if (!ready) return t.skip("MongoDB unavailable");
+  const bookedId = await createStudioAs(user, { title: "Booked Listing" });
+  await Booking.create({
+    studioId: new Types.ObjectId(bookedId),
+    studioTitle: "Booked Listing",
+    guestId: new Types.ObjectId(),
+    guestEmail: "guest@example.com",
+    guestName: "Guest",
+    hostId: new Types.ObjectId(user.id),
+    bookingDate: "2030-01-15",
+    startTime: "10:00",
+    endTime: "12:00",
+    totalHours: 2,
+    hourlyRate: 75,
+    securityDeposit: 150,
+    totalAmount: 300,
+    status: "Confirmed",
+  } as unknown as BookingDoc);
+
+  signInAs(otherUser);
+  assert.equal((await request("DELETE", `/api/studios/${bookedId}`)).status, 403);
+
+  signInAs(user);
+  const deactivated = await request("DELETE", `/api/studios/${bookedId}`);
+  const deactivatedBody = (await deactivated.json()) as {
+    data?: { deleted: boolean; deactivated: boolean; activeBookings: number };
+  };
+  assert.equal(deactivated.status, 200);
+  assert.equal(deactivatedBody.data?.deleted, false);
+  assert.equal(deactivatedBody.data?.deactivated, true);
+  assert.equal(deactivatedBody.data?.activeBookings, 1);
+
+  // Inactive listings vanish from public endpoints but remain owner-manageable.
+  assert.equal((await request("GET", `/api/studios/${bookedId}`)).status, 404);
+  const explore = await request("GET", `/api/studios?q=${encodeURIComponent("Booked Listing")}`);
+  const exploreBody = (await explore.json()) as { data?: unknown[] };
+  assert.equal(exploreBody.data?.length, 0);
+  assert.equal((await request("GET", `/api/studios/${bookedId}/manage`)).status, 200);
+
+  // Once the booking is gone, the same listing can be hard-deleted.
+  await Booking.deleteMany({});
+  const removed = await request("DELETE", `/api/studios/${bookedId}`);
+  const removedBody = (await removed.json()) as { data?: { deleted: boolean } };
+  assert.equal(removedBody.data?.deleted, true);
+  assert.equal(await Studio.findById(bookedId), null);
+
+  const unbookedId = await createStudioAs(user, { title: "Unbooked Listing" });
+  const direct = await request("DELETE", `/api/studios/${unbookedId}`);
+  assert.equal(((await direct.json()) as { data?: { deleted: boolean } }).data?.deleted, true);
 });

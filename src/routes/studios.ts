@@ -23,6 +23,7 @@ import { createRequireAuth, requireOwnership } from "../middleware/auth";
 import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
 import { validateBody, validateQuery, validatedQuery } from "../middleware/validate";
 import {
+  Booking,
   Review,
   Studio,
   User,
@@ -48,6 +49,13 @@ const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {
  */
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function todayIso(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -91,6 +99,8 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
   router.get("/studios/featured", async (_req, res, next) => {
     try {
       const docs = await Studio.find()
+        .where("isActive")
+        .ne(false)
         .sort({ createdAt: -1, _id: -1 })
         .limit(6)
         .lean();
@@ -103,6 +113,28 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
   /** Canonical category metadata (wire value, display label, description). */
   router.get("/studios/categories", (_req, res) => {
     sendSuccess(res, STUDIO_CATEGORIES.map((value) => STUDIO_CATEGORY_META[value]));
+  });
+
+  /**
+   * Owner management list: every listing owned by the session user, including
+   * inactive ones. Declared before `/studios/:id` so "mine" is never an id.
+   */
+  router.get("/studios/mine", requireAuth, async (req, res, next) => {
+    const user = req.auth?.user;
+    if (!user) {
+      sendFailure(res, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+    try {
+      const docs = await Studio.find()
+        .where("ownerId")
+        .equals(user.id)
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
+      sendSuccess(res, docs.map((doc) => toStudioWire(doc as unknown as StudioDoc)));
+    } catch (error: unknown) {
+      next(error);
+    }
   });
 
   /**
@@ -127,7 +159,8 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
         const query = validatedQuery<ListStudiosQuery>(res);
         const { category, q, location, minRate, maxRate, minCapacity, sort, page, limit } = query;
 
-        const filter: QueryFilter<StudioDoc> = {};
+        // Inactive (soft-deleted) listings never appear in public discovery.
+        const filter: QueryFilter<StudioDoc> = { isActive: { $ne: false } };
         if (category) filter.category = category;
         if (minRate !== undefined || maxRate !== undefined) {
           filter.hourlyRate = {
@@ -196,7 +229,7 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
     if (!id) return;
     try {
       const doc = await Studio.findById(id).lean();
-      if (!doc) {
+      if (!doc || doc.isActive === false) {
         sendFailure(res, "NOT_FOUND", "Studio not found");
         return;
       }
@@ -213,6 +246,34 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
     }
   });
 
+  /**
+   * Owner-only view of one listing (including inactive ones) used to prefill
+   * the edit form. 404 for missing ids, 403 for someone else's record.
+   */
+  router.get("/studios/:id/manage", requireAuth, async (req, res, next) => {
+    const id = publicStudioId(req, res);
+    if (!id) return;
+    const user = req.auth?.user;
+    if (!user) {
+      sendFailure(res, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+    try {
+      const doc = await Studio.findById(id).lean();
+      if (!doc) {
+        sendFailure(res, "NOT_FOUND", "Studio not found");
+        return;
+      }
+      if (doc.ownerId.toString() !== user.id) {
+        sendFailure(res, "FORBIDDEN", "You do not have permission to manage this studio");
+        return;
+      }
+      sendSuccess(res, toStudioWire(doc as unknown as StudioDoc));
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
+
   /** Paginated public reviews for one studio (newest first). */
   router.get(
     "/studios/:id/reviews",
@@ -222,7 +283,8 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
       if (!id) return;
       const { page, limit } = validatedQuery<PaginationQuery>(res);
       try {
-        if (!(await Studio.findById(id).select("_id").lean())) {
+        const studio = await Studio.findById(id).select("_id isActive").lean();
+        if (!studio || studio.isActive === false) {
           sendFailure(res, "NOT_FOUND", "Studio not found");
           return;
         }
@@ -260,7 +322,8 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
       if (!id) return;
       const { date } = validatedQuery<StudioAvailabilityQuery>(res);
       try {
-        if (!(await Studio.findById(id).select("_id").lean())) {
+        const studio = await Studio.findById(id).select("_id isActive").lean();
+        if (!studio || studio.isActive === false) {
           sendFailure(res, "NOT_FOUND", "Studio not found");
           return;
         }
@@ -339,6 +402,70 @@ export function createStudiosRouter(bundle: AuthBundle): Router {
       }
     },
   );
+
+  /**
+   * Delete policy (deliberate):
+   *
+   * - If the listing has future Pending or Confirmed bookings, it is **not
+   *   hard-deleted**. It is marked inactive (`isActive: false`) so booking
+   *   history and guest references stay valid, and it disappears from every
+   *   public endpoint.
+   * - Otherwise the document is hard-deleted.
+   *
+   * Owners can also hide/reactivate a listing directly with
+   * `PATCH /api/studios/:id { isActive }`.
+   */
+  router.delete("/studios/:id", requireAuth, async (req, res, next) => {
+    const id = publicStudioId(req, res);
+    if (!id) return;
+    const user = req.auth?.user;
+    if (!user) {
+      sendFailure(res, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+    try {
+      const studio = await Studio.findById(id).lean();
+      if (!studio) {
+        sendFailure(res, "NOT_FOUND", "Studio not found");
+        return;
+      }
+      if (studio.ownerId.toString() !== user.id) {
+        sendFailure(res, "FORBIDDEN", "You do not have permission to delete this studio");
+        return;
+      }
+
+      const today = todayIso();
+      const upcoming = await Booking.find()
+        .where("studioId")
+        .equals(id)
+        .where("status")
+        .in(["Pending", "Confirmed"])
+        .select("bookingDate")
+        .lean();
+      const activeBookings = upcoming.filter((booking) => booking.bookingDate >= today).length;
+
+      if (activeBookings > 0) {
+        await Studio.findByIdAndUpdate(id, { $set: { isActive: false } });
+        sendSuccess(res, {
+          deleted: false,
+          deactivated: true,
+          activeBookings,
+          message: `Listing hidden instead of deleted: ${activeBookings} upcoming booking(s) still reference it.`,
+        });
+        return;
+      }
+
+      await Studio.findByIdAndDelete(id);
+      sendSuccess(res, {
+        deleted: true,
+        deactivated: false,
+        activeBookings: 0,
+        message: "Listing deleted.",
+      });
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
 
   return router;
 }

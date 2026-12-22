@@ -51,6 +51,8 @@ export interface StudioDoc {
   ownerName: string;
   rating: number;
   totalReviews: number;
+  /** Public visibility; false keeps it only in the owner's management view. */
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -91,6 +93,7 @@ const studioSchema = new Schema<StudioDoc>(
     ownerName: { type: String, required: true, trim: true },
     rating: { type: Number, default: 0, min: 0, max: 5 },
     totalReviews: { type: Number, default: 0, min: 0 },
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true, collection: "studios" },
 );
@@ -104,6 +107,8 @@ studioSchema.index({ maxCapacity: 1 });
 studioSchema.index({ rating: -1, totalReviews: -1 });
 // Featured listings: newest first, `_id` breaks ties so the order is stable.
 studioSchema.index({ createdAt: -1, _id: -1 });
+// Public browse filters out inactive listings.
+studioSchema.index({ isActive: 1, createdAt: -1 });
 studioSchema.index({ "location.city": 1 });
 studioSchema.index(
   { title: "text", overview: "text" },
@@ -140,6 +145,7 @@ export function toStudioWire(doc: StudioDoc): StudioWire {
     ownerName: doc.ownerName,
     rating: doc.rating,
     totalReviews: doc.totalReviews,
+    isActive: doc.isActive !== false,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
