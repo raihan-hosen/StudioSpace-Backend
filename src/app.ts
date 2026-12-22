@@ -2,20 +2,20 @@ import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 
-import { getAuthBundle, isGoogleConfigured, type AuthBundle } from "./auth";
-import { redactCredentials } from "./config/db";
-import { env } from "./config/env";
-import { createRequireAuth } from "./middleware/auth";
-import { createCsrfProtection } from "./middleware/csrf";
-import { sendFailure } from "./middleware/respond";
-import { requestId } from "./middleware/requestId";
-import { createAuthRouter } from "./routes/auth";
-import { createBookingsRouter } from "./routes/bookings";
-import { createDashboardRouter } from "./routes/dashboard";
-import { healthRouter } from "./routes/health";
-import { createUploadsRouter } from "./routes/uploads";
-import { createWishlistRouter } from "./routes/wishlist";
-import { createStudiosRouter } from "./routes/studios";
+import { getAuthBundle, isGoogleConfigured, type AuthBundle } from "./auth.js";
+import { redactCredentials } from "./config/db.js";
+import { env } from "./config/env.js";
+import { createRequireAuth } from "./middleware/auth.js";
+import { createCsrfProtection } from "./middleware/csrf.js";
+import { sendFailure } from "./middleware/respond.js";
+import { requestId } from "./middleware/requestId.js";
+import { createAuthRouter } from "./routes/auth.js";
+import { createBookingsRouter } from "./routes/bookings.js";
+import { createDashboardRouter } from "./routes/dashboard.js";
+import { healthRouter } from "./routes/health.js";
+import { createUploadsRouter } from "./routes/uploads.js";
+import { createWishlistRouter } from "./routes/wishlist.js";
+import { createStudiosRouter } from "./routes/studios.js";
 
 export interface CreateAppOptions {
   /** Override auth (tests inject an in-memory Better Auth adapter). */

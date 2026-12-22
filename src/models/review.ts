@@ -1,4 +1,4 @@
-import type { PublicReview, Review as ReviewWire } from "../shared";
+import type { PublicReview, Review as ReviewWire } from "../shared/index.js";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

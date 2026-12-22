@@ -1,5 +1,5 @@
-import { createApp } from "../src/app";
-import { connectDatabase } from "../src/config/db";
+import { createApp } from "../src/app.js";
+import { connectDatabase } from "../src/config/db.js";
 
 /**
  * Vercel serverless entry point for the Express API.

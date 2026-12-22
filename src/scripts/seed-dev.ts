@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 
-import { connectDatabase, databaseState, disconnectDatabase } from "../config/db";
-import { Studio } from "../models";
+import { connectDatabase, databaseState, disconnectDatabase } from "../config/db.js";
+import { Studio } from "../models/index.js";
 
 /**
  * Development seed: `npm run db:seed --workspace server`.

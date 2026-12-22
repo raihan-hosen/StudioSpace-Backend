@@ -8,8 +8,8 @@ import {
   isValidMongoUri,
   redactCredentials,
   redactUri,
-} from "./db";
-import { env } from "./env";
+} from "./db.js";
+import { env } from "./env.js";
 
 /**
  * Database lifecycle tests.

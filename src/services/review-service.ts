@@ -1,9 +1,9 @@
 import { Types } from "mongoose";
 
-import { Booking, Review, Studio } from "../models";
-import type { ReviewEligibility } from "../shared";
+import { Booking, Review, Studio } from "../models/index.js";
+import type { ReviewEligibility } from "../shared/index.js";
 
-import { withMongoLock } from "./mongo-lock";
+import { withMongoLock } from "./mongo-lock.js";
 
 /**
  * Review rules and aggregate maintenance.

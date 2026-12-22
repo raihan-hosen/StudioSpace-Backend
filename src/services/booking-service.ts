@@ -4,9 +4,9 @@ import {
   STUDIO_OPERATING_HOURS,
   type ApiErrorDetail,
   type CreateBookingInput,
-} from "../shared";
-import { Booking, Studio, type BookingDoc } from "../models";
-import { LockBusyError, withMongoLock } from "./mongo-lock";
+} from "../shared/index.js";
+import { Booking, Studio, type BookingDoc } from "../models/index.js";
+import { LockBusyError, withMongoLock } from "./mongo-lock.js";
 
 /**
  * Booking creation with server-side conflict prevention.

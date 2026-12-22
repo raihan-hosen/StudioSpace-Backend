@@ -15,7 +15,7 @@
  * keys off the id (`ownerId`, `guestId`, `hostId`), never the email address.
  */
 
-import type { BookingStatus, StudioCategory } from "./enums";
+import type { BookingStatus, StudioCategory } from "./enums.js";
 
 /** Geographic location attached to a studio. */
 export interface Location {

@@ -7,13 +7,13 @@ import {
   createStudioSchema,
   listStudiosQuerySchema,
   type ListStudiosQuery,
-} from "../shared";
+} from "../shared/index.js";
 import express, { type Request, type Response } from "express";
 
-import { errorHandler } from "../app";
-import { sendSuccess } from "./respond";
-import { requestId } from "./requestId";
-import { validateBody, validateQuery, validatedQuery } from "./validate";
+import { errorHandler } from "../app.js";
+import { sendSuccess } from "./respond.js";
+import { requestId } from "./requestId.js";
+import { validateBody, validateQuery, validatedQuery } from "./validate.js";
 
 let server: Server;
 let baseUrl: string;

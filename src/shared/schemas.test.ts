@@ -19,8 +19,8 @@ import {
   safeRedirectPath,
   updateBookingStatusSchema,
   updateStudioSchema,
-} from "./schemas";
-import { canTransition, STUDIO_CATEGORIES } from "./enums";
+} from "./schemas.js";
+import { canTransition, STUDIO_CATEGORIES } from "./enums.js";
 
 /** A minimal valid studio payload; override one field at a time to break it. */
 const validStudio = {

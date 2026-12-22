@@ -1,12 +1,12 @@
-import { loginSchema, registerSchema, safeRedirectPath } from "../shared";
+import { loginSchema, registerSchema, safeRedirectPath } from "../shared/index.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { Router, type Response } from "express";
 
-import { toAuthUserWire, type AuthBundle } from "../auth";
-import { createCsrfProtection } from "../middleware/csrf";
-import { createRequireAuth } from "../middleware/auth";
-import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
-import { validateBody } from "../middleware/validate";
+import { toAuthUserWire, type AuthBundle } from "../auth.js";
+import { createCsrfProtection } from "../middleware/csrf.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond.js";
+import { validateBody } from "../middleware/validate.js";
 
 interface BetterAuthErrorLike {
   statusCode?: number;

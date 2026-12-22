@@ -3,7 +3,7 @@ import {
   type PublicStudio,
   type Studio as StudioWire,
   type StudioCategory,
-} from "../shared";
+} from "../shared/index.js";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

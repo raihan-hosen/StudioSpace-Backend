@@ -2,7 +2,7 @@ import {
   BOOKING_STATUSES,
   type Booking as BookingWire,
   type BookingStatus,
-} from "../shared";
+} from "../shared/index.js";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

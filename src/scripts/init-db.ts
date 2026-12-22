@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { connectDatabase, databaseState, disconnectDatabase } from "../config/db";
-import { Booking, Review, Studio, User, Wishlist } from "../models";
+import { connectDatabase, databaseState, disconnectDatabase } from "../config/db.js";
+import { Booking, Review, Studio, User, Wishlist } from "../models/index.js";
 
 /**
  * One-off database bootstrap: `npm run db:init --workspace server`.

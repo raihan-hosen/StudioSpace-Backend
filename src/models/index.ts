@@ -8,18 +8,18 @@
  * - `to…Wire()` mapping to the shared `` entity type —
  *   the boundary between MongoDB documents and API responses.
  *
- * Import models from here (`import { Studio } from "../models"`) so model
+ * Import models from here (`import { Studio } from "../models/index.js"`) so model
  * registration order stays deterministic.
  */
 
-export { User, toUserWire, type UserDoc } from "./user";
+export { User, toUserWire, type UserDoc } from "./user.js";
 export {
   Studio,
   toPublicStudioWire,
   toStudioWire,
   type StudioDoc,
   type StudioLocationDoc,
-} from "./studio";
-export { Booking, toBookingWire, type BookingDoc } from "./booking";
-export { Review, toPublicReviewWire, toReviewWire, type ReviewDoc } from "./review";
-export { Wishlist, toWishlistWire, type WishlistDoc } from "./wishlist";
+} from "./studio.js";
+export { Booking, toBookingWire, type BookingDoc } from "./booking.js";
+export { Review, toPublicReviewWire, toReviewWire, type ReviewDoc } from "./review.js";
+export { Wishlist, toWishlistWire, type WishlistDoc } from "./wishlist.js";

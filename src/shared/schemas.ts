@@ -29,8 +29,8 @@ import {
   STUDIO_CATEGORIES,
   type BookingStatus,
   type StudioCategory,
-} from "./enums";
-import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, paginationQuerySchema } from "./api";
+} from "./enums.js";
+import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, paginationQuerySchema } from "./api.js";
 
 /** `HH:mm` in 24-hour time (e.g. `09:30`, `23:59`). */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -565,7 +565,7 @@ export type StudioCategoryValue = StudioCategory;
 export type BookingStatusValue = BookingStatus;
 
 /** Re-exported so consumers can type query-string state without importing zod. */
-export type { PaginationQuery } from "./api";
+export type { PaginationQuery } from "./api.js";
 
 /** Pagination defaults, re-exported for clients building query strings. */
 export const PAGINATION_DEFAULTS = {

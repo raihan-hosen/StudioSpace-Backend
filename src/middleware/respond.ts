@@ -5,10 +5,10 @@ import {
   type ApiErrorDetail,
   type PaginationMeta,
   type PaginationQuery,
-} from "../shared";
+} from "../shared/index.js";
 import type { Response } from "express";
 
-import { getRequestId } from "./requestId";
+import { getRequestId } from "./requestId.js";
 
 /**
  * The two response envelopes from ``, as Express helpers.

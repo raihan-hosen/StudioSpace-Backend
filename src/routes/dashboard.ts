@@ -1,15 +1,15 @@
 import { Router } from "express";
 import { Types } from "mongoose";
 
-import type { AuthBundle } from "../auth";
-import { createRequireAuth } from "../middleware/auth";
-import { sendFailure, sendSuccess } from "../middleware/respond";
-import { Booking, Studio } from "../models";
+import type { AuthBundle } from "../auth.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { sendFailure, sendSuccess } from "../middleware/respond.js";
+import { Booking, Studio } from "../models/index.js";
 import type {
   DashboardActivity,
   DashboardBookingCounts,
   DashboardSummary,
-} from "../shared";
+} from "../shared/index.js";
 
 /**
  * Authenticated dashboard aggregation.

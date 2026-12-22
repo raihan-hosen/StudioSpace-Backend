@@ -16,14 +16,14 @@ import {
   type StudioAvailabilityQuery,
   type StudioSortOption,
   type UpdateStudioInput,
-} from "../shared";
+} from "../shared/index.js";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { Types, type QueryFilter } from "mongoose";
 
-import type { AuthBundle } from "../auth";
-import { createRequireAuth, requireOwnership } from "../middleware/auth";
-import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
-import { validateBody, validateQuery, validatedQuery } from "../middleware/validate";
+import type { AuthBundle } from "../auth.js";
+import { createRequireAuth, requireOwnership } from "../middleware/auth.js";
+import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond.js";
+import { validateBody, validateQuery, validatedQuery } from "../middleware/validate.js";
 import {
   Booking,
   Review,
@@ -34,9 +34,9 @@ import {
   toStudioWire,
   type ReviewDoc,
   type StudioDoc,
-} from "../models";
-import { confirmedWindows } from "../services/booking-service";
-import { recalculateStudioRating, reviewEligibility } from "../services/review-service";
+} from "../models/index.js";
+import { confirmedWindows } from "../services/booking-service.js";
+import { recalculateStudioRating, reviewEligibility } from "../services/review-service.js";
 
 /** Stable sort orders for `GET /api/studios` (ties broken by `_id`). */
 const STUDIO_SORTS: Record<StudioSortOption, Record<string, 1 | -1>> = {

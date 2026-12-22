@@ -6,9 +6,9 @@ import { memoryAdapter, type MemoryDB } from "@better-auth/memory-adapter";
 import express from "express";
 import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
 
-import { createAuth, type AuthBundle, type CreateAuthOptions } from "./auth";
-import { createApp } from "./app";
-import { createRequireAuth, requireOwnership } from "./middleware/auth";
+import { createAuth, type AuthBundle, type CreateAuthOptions } from "./auth.js";
+import { createApp } from "./app.js";
+import { createRequireAuth, requireOwnership } from "./middleware/auth.js";
 
 const TEST_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
 const CLIENT_ORIGIN = "http://localhost:3000";

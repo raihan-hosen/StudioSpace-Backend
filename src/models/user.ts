@@ -1,4 +1,4 @@
-import type { User as UserWire } from "../shared";
+import type { User as UserWire } from "../shared/index.js";
 import { Schema, model, type ObjectId } from "mongoose";
 
 /**

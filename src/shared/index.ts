@@ -15,7 +15,7 @@
  * See `docs/API.md` for the HTTP-level contract.
  */
 
-export * from "./enums";
-export * from "./entities";
-export * from "./schemas";
-export * from "./api";
+export * from "./enums.js";
+export * from "./entities.js";
+export * from "./schemas.js";
+export * from "./api.js";

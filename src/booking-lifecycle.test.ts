@@ -5,12 +5,12 @@ import { after, before, beforeEach, test } from "node:test";
 import express from "express";
 import mongoose, { Types } from "mongoose";
 
-import { createApp } from "./app";
-import type { AuthBundle } from "./auth";
-import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db";
-import { env } from "./config/env";
-import { Booking, Studio, type BookingDoc, type StudioDoc } from "./models";
-import type { User as UserWire } from "./shared";
+import { createApp } from "./app.js";
+import type { AuthBundle } from "./auth.js";
+import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db.js";
+import { env } from "./config/env.js";
+import { Booking, Studio, type BookingDoc, type StudioDoc } from "./models/index.js";
+import type { User as UserWire } from "./shared/index.js";
 
 /**
  * Booking lifecycle tests (guest cancel, host confirm/reject, atomic overlap)

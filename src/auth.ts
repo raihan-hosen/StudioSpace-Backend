@@ -6,12 +6,12 @@ import {
   type User as BetterAuthUser,
 } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import type { User as UserWire } from "./shared";
-import { passwordSchema } from "./shared";
+import type { User as UserWire } from "./shared/index.js";
+import { passwordSchema } from "./shared/index.js";
 import mongoose from "mongoose";
 import type { Db } from "mongodb";
 
-import { env } from "./config/env";
+import { env } from "./config/env.js";
 
 /**
  * Better Auth is the single source of truth for authentication.

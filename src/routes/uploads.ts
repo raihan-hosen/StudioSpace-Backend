@@ -1,11 +1,11 @@
 import { Router } from "express";
 
-import type { AuthBundle } from "../auth";
-import { env } from "../config/env";
-import { createRequireAuth } from "../middleware/auth";
-import { sendFailure, sendSuccess } from "../middleware/respond";
-import { validateBody } from "../middleware/validate";
-import { uploadImageSchema, type UploadImageInput } from "../shared";
+import type { AuthBundle } from "../auth.js";
+import { env } from "../config/env.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { sendFailure, sendSuccess } from "../middleware/respond.js";
+import { validateBody } from "../middleware/validate.js";
+import { uploadImageSchema, type UploadImageInput } from "../shared/index.js";
 
 /** 5 MB of decoded image data; larger payloads are rejected before any provider call. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

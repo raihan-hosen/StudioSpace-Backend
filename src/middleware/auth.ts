@@ -1,10 +1,10 @@
-import type { User as UserWire } from "../shared";
+import type { User as UserWire } from "../shared/index.js";
 import { fromNodeHeaders } from "better-auth/node";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
-import { toAuthUserWire, type AuthBundle } from "../auth";
-import { databaseState } from "../config/db";
-import { sendFailure } from "./respond";
+import { toAuthUserWire, type AuthBundle } from "../auth.js";
+import { databaseState } from "../config/db.js";
+import { sendFailure } from "./respond.js";
 
 /** Verified identity attached to `req.auth` by {@link createRequireAuth}. */
 export interface AuthContext {

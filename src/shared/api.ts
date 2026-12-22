@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ApiErrorCode } from "./enums";
+import type { ApiErrorCode } from "./enums.js";
 
 /**
  * Standard API envelope shapes.

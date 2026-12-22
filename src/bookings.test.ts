@@ -3,15 +3,15 @@ import { after, before, beforeEach, test } from "node:test";
 
 import mongoose, { Types } from "mongoose";
 
-import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db";
-import { env } from "./config/env";
-import { Booking, Studio, type BookingDoc, type StudioDoc } from "./models";
+import { connectDatabase, databaseState, disconnectDatabase, isValidMongoUri } from "./config/db.js";
+import { env } from "./config/env.js";
+import { Booking, Studio, type BookingDoc, type StudioDoc } from "./models/index.js";
 import {
   BookingError,
   createBooking,
   priceBooking,
   type CreateBookingRequest,
-} from "./services/booking-service";
+} from "./services/booking-service.js";
 
 /**
  * Booking conflict-prevention tests against a real MongoDB.

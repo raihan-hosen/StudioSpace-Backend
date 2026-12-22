@@ -1,7 +1,7 @@
 import { Router } from "express";
 
-import { databaseState } from "../config/db";
-import { sendSuccess } from "../middleware/respond";
+import { databaseState } from "../config/db.js";
+import { sendSuccess } from "../middleware/respond.js";
 
 export const healthRouter = Router();
 

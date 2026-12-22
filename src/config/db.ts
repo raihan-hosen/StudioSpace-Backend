@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { env } from "./env";
+import { env } from "./env.js";
 
 /**
  * MongoDB connection lifecycle.

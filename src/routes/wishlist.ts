@@ -1,16 +1,16 @@
 import { Router } from "express";
 import { Types, type QueryFilter } from "mongoose";
 
-import type { AuthBundle } from "../auth";
-import { createRequireAuth } from "../middleware/auth";
-import { sendFailure, sendSuccess } from "../middleware/respond";
-import { validateBody } from "../middleware/validate";
-import { Studio, Wishlist, toPublicStudioWire, type StudioDoc, type WishlistDoc } from "../models";
+import type { AuthBundle } from "../auth.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { sendFailure, sendSuccess } from "../middleware/respond.js";
+import { validateBody } from "../middleware/validate.js";
+import { Studio, Wishlist, toPublicStudioWire, type StudioDoc, type WishlistDoc } from "../models/index.js";
 import {
   addToWishlistSchema,
   type AddToWishlistInput,
   type SavedStudio,
-} from "../shared";
+} from "../shared/index.js";
 
 /** Serialize one saved entry with its (active) studio, or null if unavailable. */
 async function toSavedStudio(entry: WishlistDoc): Promise<SavedStudio> {

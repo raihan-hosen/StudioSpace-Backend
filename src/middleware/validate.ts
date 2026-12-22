@@ -1,8 +1,8 @@
-import type { ApiErrorDetail } from "../shared";
+import type { ApiErrorDetail } from "../shared/index.js";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import type { ZodType, ZodError } from "zod";
 
-import { sendValidationError } from "./respond";
+import { sendValidationError } from "./respond.js";
 
 /**
  * Zod validation middleware.

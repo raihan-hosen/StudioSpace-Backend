@@ -1,6 +1,6 @@
-import { createApp } from "./app";
-import { connectDatabase, disconnectDatabase, redactCredentials } from "./config/db";
-import { env } from "./config/env";
+import { createApp } from "./app.js";
+import { connectDatabase, disconnectDatabase, redactCredentials } from "./config/db.js";
+import { env } from "./config/env.js";
 
 /** Log-safe description of any thrown value (credentials scrubbed). */
 function errorMessage(error: unknown): string {

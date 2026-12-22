@@ -1,18 +1,18 @@
 import { Router } from "express";
 import { Types, type QueryFilter } from "mongoose";
 
-import type { AuthBundle } from "../auth";
-import { createRequireAuth } from "../middleware/auth";
-import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond";
-import { validateBody, validateQuery, validatedQuery } from "../middleware/validate";
-import { Booking, toBookingWire, type BookingDoc } from "../models";
-import { BookingError, createBooking, withBookingLock } from "../services/booking-service";
+import type { AuthBundle } from "../auth.js";
+import { createRequireAuth } from "../middleware/auth.js";
+import { sendFailure, sendSuccess, sendValidationError } from "../middleware/respond.js";
+import { validateBody, validateQuery, validatedQuery } from "../middleware/validate.js";
+import { Booking, toBookingWire, type BookingDoc } from "../models/index.js";
+import { BookingError, createBooking, withBookingLock } from "../services/booking-service.js";
 import {
   bookingListQuerySchema,
   createBookingSchema,
   type BookingListQuery,
   type CreateBookingInput,
-} from "../shared";
+} from "../shared/index.js";
 
 /**
  * Booking lifecycle.
