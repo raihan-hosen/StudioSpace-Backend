@@ -20,6 +20,8 @@ export interface UserDoc {
   email: string;
   name: string;
   avatarUrl?: string | null;
+  /** Maintained by Better Auth; StudioSpace has no email-verification workflow. */
+  emailVerified?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +38,7 @@ const userSchema = new Schema<UserDoc>(
     },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     avatarUrl: { type: String, trim: true },
+    emailVerified: { type: Boolean, default: false },
   },
   { timestamps: true, collection: "users" },
 );

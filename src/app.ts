@@ -1,29 +1,119 @@
+import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 
+import { getAuthBundle, type AuthBundle } from "./auth";
 import { redactCredentials } from "./config/db";
 import { env } from "./config/env";
+import { createRequireAuth } from "./middleware/auth";
+import { createCsrfProtection } from "./middleware/csrf";
 import { sendFailure } from "./middleware/respond";
 import { requestId } from "./middleware/requestId";
+import { createAuthRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
+import { createStudiosRouter } from "./routes/studios";
+
+export interface CreateAppOptions {
+  /** Override auth (tests inject an in-memory Better Auth adapter). */
+  auth?: AuthBundle;
+  /** Exact browser origins allowed to send credentialed requests. */
+  corsOrigins?: readonly string[];
+}
+
+function normalizeOrigin(origin: string): string {
+  return origin.replace(/\/+$/, "");
+}
+
+/**
+ * Defer constructing the default Better Auth instance until an auth endpoint
+ * is actually hit, so `/api/health` and the rest of the API keep booting even
+ * when MongoDB is down (ARCHITECTURE.md §4).
+ */
+function lazyAuthBundle(): AuthBundle {
+  return {
+    get auth() {
+      return getAuthBundle().auth;
+    },
+    get googleEnabled() {
+      return getAuthBundle().googleEnabled;
+    },
+    get clientUrl() {
+      return getAuthBundle().clientUrl;
+    },
+    get usesMongoDatabase() {
+      return getAuthBundle().usesMongoDatabase;
+    },
+  };
+}
 
 /** Build the Express app (kept separate from listening so tests can drive it directly). */
-export function createApp(): Express {
+export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const authBundle = options.auth ?? lazyAuthBundle();
+  const allowedOrigins = (options.corsOrigins ?? env.corsOrigins).map(normalizeOrigin);
+  const allowedOriginSet = new Set(allowedOrigins);
 
   // First: every response (including 404s and thrown errors) carries a
   // request id in the header and the envelope.
   app.use(requestId);
 
   app.use(express.json({ limit: "1mb" }));
+
+  // Credentialed CORS: echo only exact configured origins, never "*".
+  // Requests without an Origin header (curl, server-to-server, same-origin
+  // GETs) are not CORS requests and pass through untouched.
   app.use(
     cors({
-      origin: env.corsOrigins.length > 0 ? env.corsOrigins : true,
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        callback(null, allowedOriginSet.has(normalizeOrigin(origin)));
+      },
       credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "X-Request-Id"],
+      maxAge: 600,
     }),
   );
 
+  // CSRF guard for every state-changing /api request (Better Auth also applies
+  // its own origin/Fetch-Metadata checks to the endpoints it serves).
+  app.use("/api", createCsrfProtection([...allowedOrigins, env.betterAuthUrl]));
+
   app.use("/api", healthRouter);
+
+  // Our auth facade (/providers, /register, /login, /me, /logout, /google).
+  // Mounted before Better Auth's handler so these exact paths win.
+  app.use("/api/auth", createAuthRouter(authBundle, [...allowedOrigins, env.betterAuthUrl]));
+
+  // Better Auth's own endpoints: Google callback, native sign-in/up,
+  // get-session, sign-out, etc. The Node handler is created on first use.
+  let betterAuthHandler: ReturnType<typeof toNodeHandler> | null = null;
+  app.all("/api/auth/*splat", (req, res, next) => {
+    try {
+      if (!betterAuthHandler) betterAuthHandler = toNodeHandler(authBundle.auth);
+      betterAuthHandler(req, res);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Protected domain mutations (attaches its own auth middleware).
+  app.use("/api", createStudiosRouter(authBundle));
+
+  // Secure-by-default: any non-auth API mutation that reaches the app without
+  // a verified session is rejected with 401 before routing/feature handlers.
+  const requireAuth = createRequireAuth(authBundle);
+  app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+    const method = req.method.toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+      next();
+      return;
+    }
+    requireAuth(req, res, next);
+  });
 
   // Unknown API route -> structured 404 (Express 5 async-safe).
   app.use("/api", (_req, res) => {
@@ -57,6 +147,13 @@ export function errorHandler(
   const parsed = parseBodyParserError(err);
   if (parsed) {
     sendFailure(res, parsed.code, parsed.message, { status: parsed.status });
+    return;
+  }
+
+  const statusCode = (err as { statusCode?: unknown } | null)?.statusCode;
+  const code = (err as { code?: unknown } | null)?.code;
+  if (statusCode === 503 || code === "SERVICE_UNAVAILABLE") {
+    sendFailure(res, "SERVICE_UNAVAILABLE", "A required service is temporarily unavailable");
     return;
   }
 
