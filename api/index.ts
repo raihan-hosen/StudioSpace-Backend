@@ -1,28 +1,27 @@
+import type { Request, Response } from "express";
+
 import { createApp } from "../src/app.js";
 import { connectDatabase } from "../src/config/db.js";
 
 /**
  * Vercel serverless entry point for the Express API.
  *
- * Static imports keep the function traceable by Vercel's bundler. Mongo
- * connection failures are logged but never crash the function: /api/health
- * reports the DB state and auth routes answer 503 until it is fixed.
+ * The connection is awaited per invocation (it is memoized, so warm instances
+ * resolve immediately) so `/api/health` and auth never race the initial Atlas
+ * handshake. A failed connection is logged but does not crash the function:
+ * health reports the DB state and auth routes answer 503.
  */
 
-try {
-  connectDatabase().catch((error: unknown) => {
+const app = createApp();
+
+export default async function handler(req: Request, res: Response): Promise<void> {
+  try {
+    await connectDatabase();
+  } catch (error: unknown) {
     console.error(
       "[db] connection failed:",
       error instanceof Error ? error.message : String(error),
     );
-  });
-} catch (error: unknown) {
-  // connectDatabase can throw synchronously in production for a missing or
-  // malformed MONGODB_URI. Keep serving so the health probe can report it.
-  console.error(
-    "[db] connection failed:",
-    error instanceof Error ? error.message : String(error),
-  );
+  }
+  app(req, res);
 }
-
-export default createApp();
